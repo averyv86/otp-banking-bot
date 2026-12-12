@@ -1,0 +1,11 @@
+.env
+data/
+__pycache__/
+*.pyc
+.scratch/
+.tmp/
+build/
+dist/
+*.egg-info/
+
+.local/

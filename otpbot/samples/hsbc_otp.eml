@@ -1,0 +1,30 @@
+From: HSBC Alerts <alerts@hsbc.co.uk>
+To: priya.sharma@example.com
+Subject: Your one-time passcode
+Date: Fri, 12 Dec 2026 19:36:00 +0000
+Message-ID: <hsbc-otp-1001@hsbc.co.uk>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="hsbc-boundary-1"
+
+--hsbc-boundary-1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Your one-time passcode is 482913.
+
+Use it to confirm the payment of GBP 120.00 to ACME LTD.
+The code expires in 5 minutes.
+
+If you didn't request this, call us on 03457 404 404.
+
+--hsbc-boundary-1
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body>
+<div style=3D"font-family:Arial">Your one-time passcode is <b>482913</b>.</div>
+<div>Use it to confirm the payment of GBP 120.00 to ACME LTD.</div>
+<div>The code expires in 5 minutes.</div>
+</body></html>
+
+--hsbc-boundary-1--

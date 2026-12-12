@@ -1,0 +1,34 @@
+From: Canara Bank <noreply@canarabank.bank.in>
+To: priya.sharma@example.com
+Subject: Email OTP for your transaction
+Date: Fri, 12 Dec 2026 20:10:00 +0530
+Message-ID: <canara-otp-5005@canarabank.bank.in>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="canara-boundary-1"
+
+--canara-boundary-1
+Content-Type: text/plain; charset="utf-8"
+
+Dear Customer,
+
+Please find attached the One Time Password (OTP) for your transaction.
+The OTP is valid for 5 minutes. Do not share it with anyone.
+
+--canara-boundary-1
+Content-Type: application/pdf; name="OTP.pdf"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="OTP.pdf"
+
+JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2Jq
+CjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2Jq
+CjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MjAg
+MjAwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4g
+Pj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA3NyA+PgpzdHJlYW0KQlQgL0YxIDEyIFRm
+IDQwIDEyMCBUZCAoWW91ciBFbWFpbCBPVFAgaXMgOTE4MjczLiBWYWxpZCBmb3IgNSBtaW51dGVz
+LikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBl
+IC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAw
+MCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAw
+MDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzNjggMDAwMDAgbiAKdHJh
+aWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0MzgKJSVFT0YK
+
+--canara-boundary-1--
