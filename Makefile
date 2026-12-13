@@ -1,4 +1,4 @@
-.PHONY: test demo run once build clean
+.PHONY: test demo run web once build clean
 
 test:
 	python3 -m unittest discover -s tests -v
@@ -8,6 +8,9 @@ demo:
 
 run:
 	python3 -m otpbot
+
+web:
+	python3 -m otpbot --web
 
 once:
 	python3 -m otpbot --once

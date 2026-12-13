@@ -1,152 +1,181 @@
-# OTP banking bot
+# OTP Relay
 
-Watches a mailbox, extracts bank one-time codes and relays them to Telegram.
-Pure Python standard library; `pypdf` is optional and only needed for banks
-that send the code inside a PDF attachment.
+Watches a mailbox, extracts bank one-time codes and relays them to Telegram
+**and** to an installable web dashboard (PWA) that works on phones and desktops.
+
+- Python standard library at runtime. `pypdf` is optional, for banks that put
+  the code inside a PDF attachment.
+- **No mocks or placeholders**: every button in the UI calls the same code path
+  the bot uses for real mail.
 
 ## Features
 
-- **IMAP or Maildir** source, read-only; tracks the highest UID so mail is never
-  marked as read and each message is processed once (dedupe by `Message-ID`).
+- **IMAP or Maildir** source, read-only; tracks the highest UID, never marks
+  mail as read, and processes each message once (dedupe by `Message-ID`).
 - **Heuristic parser**: labelled codes (`OTP`, `passcode`, `verification code`),
   spaced codes (`731 066`), Arabic-Indic digits; amounts, card suffixes and
-  years are penalised. Confidence is `high` or `medium`.
-- **PDF attachments** (e.g. Canara email OTP), with optional passwords via
-  `PDF_PASSWORDS`.
-- **Sender allowlist** so promo mail and lookalike senders are ignored. Entries
-  starting with `@` are anchored to the From address domain (`@hsbc.co.uk`
-  rejects `alerts@hsbc.co.uk.evil.com`); plain entries match the header as a
-  substring. Matches bank domains *and* 3-D Secure processors
-  (`@enfactnotifications.com`, `@pscu.org`). Non-matching codes are still
-  recorded, shown with `/last`, but not relayed.
-- **Telegram commands**: `/status`, `/last [n]`, `/check`, `/pause`, `/resume`,
-  `/demo`, `/id`, `/help`. First `/start` binds the chat.
-- Optional auto-delete of relayed codes after N minutes.
-- SQLite state (scanned mail, codes, Telegram offset) survives restarts.
+  years are penalised.
+- **PDF attachments** (e.g. Canara email OTP) with optional `PDF_PASSWORDS`.
+- **Sender allowlist** with domain anchoring: `@hsbc.co.uk` rejects
+  `alerts@hsbc.co.uk.evil.com`; plain entries match the header. Non-matching
+  codes are recorded and shown, but not relayed.
+- **Telegram** relay and commands, when a bot token is configured.
+- **Web dashboard / PWA**: sign in, see the latest code and history, copy with
+  one tap, check mail, pause/resume, edit the allowlist, test Telegram, install
+  to the home screen, and receive device alerts while the app is open.
+- **Live updates** over Server-Sent Events, with polling fallback; offline shell
+  and cached last state via a service worker.
+- Signed session cookies, login rate limiting, CSP and security headers.
+- SQLite state (mail, codes, Telegram offset, settings, session key) survives
+  restarts.
 
-## Quick start (offline demo)
+## Quick start
 
 ```bash
 cd otp-banking-bot
-python3 -m otpbot --demo
+python3 -m otpbot --demo          # offline pipeline demo, 5 sample emails
 ```
 
-Five sample emails (HSBC, HDFC, Chase, Canara PDF) go through the full pipeline;
-the second pass proves dedupe.
-
-## Install as a tool
+### Web dashboard
 
 ```bash
-python3 -m pip install -e .          # provides the `otpbot` command
-python3 -m pip install -e '.[pdf]'   # + PDF-attachment support (pypdf)
-otpbot --demo
+cp .env.example .env
+# set WEB_PASSWORD, plus IMAP_HOST/IMAP_USER/IMAP_PASSWORD
+python3 -m otpbot --web
+# open http://localhost:8080 and sign in
 ```
 
-The samples ship inside the package, so `otpbot --demo` works from any directory.
+The dashboard is served at `/`; the PWA manifest, service worker and icons are
+served from the same origin. To install: Chrome/Edge → install icon in the
+address bar; iPhone → Share → *Add to Home Screen*. Installability and
+notifications require HTTPS (localhost is exempt).
 
-> In this workspace `python3 setup.py install` was used because pip's build hook
-> trips over an empty `sys.executable`. The launcher's shebang was normalised to
-> `#!/usr/bin/env python3`; on a normal Python install `pip install -e .` works
-> as shown.
+The first `/start` message to your Telegram bot binds the chat; without a bot
+token the dashboard still works and shows codes as `not relayed`.
 
-## CI and releases
-
-- `.github/workflows/ci.yml` byte-compiles `otpbot`/`tests`, runs the suite on
-  Python 3.10, 3.12 and 3.14, builds sdist + wheel, smoke-tests the installed
-  wheel (`otpbot --demo`), and uploads the wheel artifact.
-- `.github/workflows/release.yml` builds on a `v*` tag and attaches the
-  artifacts to a GitHub release.
-- `.github/dependabot.yml` keeps the pip extra and Actions versions fresh.
-
-## Repository layout
-
-```
-otpbot/            package (parser, mailbox, store, telegram, app)
-otpbot/samples/    five .eml fixtures used by --demo and tests
-tests/             unittest suite
-.github/workflows/ CI + release
-pyproject.toml     packaging, `otpbot` console script, optional [pdf] extra
-```
-
-## Publishing
+### CLI modes
 
 ```bash
-git remote add origin git@github.com:<you>/otp-banking-bot.git
-git push -u origin main
+python3 -m otpbot          # mail relay + Telegram only
+python3 -m otpbot --web    # dashboard + mail + Telegram (recommended)
+python3 -m otpbot --once   # single poll, e.g. cron
+python3 -m otpbot --demo   # offline demo
 ```
-
-## Run against a real mailbox
-
-1. Create a bot with [@BotFather](https://t.me/BotFather) and copy the token.
-2. Use a **dedicated mailbox**. For Gmail: enable 2-step verification, create an
-   app password, then set `IMAP_HOST=imap.gmail.com`, `IMAP_USER`,
-   `IMAP_PASSWORD` (app password, not the account password).
-3. `cp .env.example .env` and fill it in.
-4. Send `/start` to your bot.
-5. `python3 -m otpbot` (or `--once` for a single pass, e.g. from cron).
-
-Verify a bank actually emails codes: trigger a login from a private window or a
-card payment, run `python3 -m otpbot --once`, then check `/last` in Telegram.
 
 ## Configuration
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TELEGRAM_BOT_TOKEN` | – | BotFather token; empty runs in console mode |
-| `TELEGRAM_CHAT_ID` | first `/start` | Pre-bound chat |
+| `TELEGRAM_BOT_TOKEN` | – | BotFather token; empty runs console mode |
+| `TELEGRAM_CHAT_ID` | first `/start` | Pre-bound Telegram chat |
 | `IMAP_HOST` / `IMAP_PORT` | – / 993 | IMAP server |
-| `IMAP_USER` / `IMAP_PASSWORD` | – | Credentials (app password) |
+| `IMAP_USER` / `IMAP_PASSWORD` | – | Credentials (use an app password) |
 | `IMAP_FOLDER` | `INBOX` | Folder to poll |
 | `MAILDIR_DIR` | – | Local Maildir instead of IMAP |
-| `SENDER_ALLOWLIST` | empty (all) | Comma-separated; `@domain` anchors, plain text matches the header |
-| `PDF_PASSWORDS` | empty | Comma-separated passwords for encrypted PDFs |
+| `SENDER_ALLOWLIST` | empty (all) | Comma-separated; `@domain` anchors, plain text matches header |
+| `PDF_PASSWORDS` | empty | Passwords for encrypted PDF attachments |
 | `DB_PATH` | `data/otpbot.sqlite3` | SQLite file |
 | `POLL_INTERVAL` | 15 | Seconds between mailbox polls |
 | `INITIAL_LOOKBACK_HOURS` | 24 | First-run search window |
 | `DELETE_AFTER_MIN` | 0 | Auto-delete relayed Telegram messages |
+| `WEB_PASSWORD` | – | Dashboard password (**required** for `--web`) |
+| `WEB_HOST` / `WEB_PORT` | `0.0.0.0` / 8080 | Bind address and port |
+| `SECRET_KEY` | generated | Cookie signing key (persisted in SQLite if empty) |
+| `SESSION_DAYS` | 30 | Login lifetime |
+| `TLS_CERT` / `TLS_KEY` | – | Serve HTTPS directly (otherwise use a proxy) |
+| `TRUST_PROXY` | 0 | Trust `X-Forwarded-Proto` / `X-Forwarded-For` behind a proxy |
 | `LOG_LEVEL` | INFO | Logging level |
+
+## Running outside your LAN
+
+The PWA needs an HTTPS origin. Three practical options:
+
+**1. Docker + Caddy on a small VPS**
+
+```bash
+cp .env.example .env   # set WEB_PASSWORD and IMAP credentials
+docker compose up -d --build
+```
+
+Then put Caddy in front (automatic certificates):
+
+```bash
+sudo caddy run --config deploy/Caddyfile   # edit the domain first
+```
+
+The app listens on `8080`; set `TRUST_PROXY=1` so cookies are marked `Secure`.
+
+**2. Cloudflare Tunnel (no port forwarding)**
+
+```bash
+cloudflared tunnel --url http://localhost:8080
+```
+
+Use the generated `https://…trycloudflare.com` URL; set `TRUST_PROXY=1` when a
+stable named tunnel sits behind Cloudflare.
+
+**3. Tailscale Funnel / direct TLS**
+
+```bash
+tailscale funnel 8080
+```
+
+Or terminate TLS in the app with `TLS_CERT`/`TLS_KEY` and expose the port.
+
+`deploy/otpbot.service` is a ready systemd unit for a VPS install.
+
+## Security notes
+
+- The dashboard password protects codes; use a long one. Sessions are
+  HMAC-signed and invalidated when the password changes.
+- Five failed logins per IP within a minute return `429` for a minute.
+- The mailbox is the real perimeter: use a dedicated inbox and an app password.
+- Relayed codes are another copy of a short-lived secret: enable
+  `DELETE_AFTER_MIN` if Telegram is also used, and sign out on shared devices.
 
 ## How the parser decides
 
-A 4–8 digit group scores points for nearby OTP vocabulary, a preceding `is`/`:`,
+A 4–8 digit group scores points for nearby OTP vocabulary, a preceding `is`/`:`
 and a 6-digit length; it loses points next to currency amounts, `ending in`
-card suffixes and 4-digit years. A lone 6-digit number with no competition is
-accepted as `medium` confidence. Codes found only in a PDF attachment are
-merged into the body before parsing.
+suffixes and years. A lone 6-digit number with no competition is accepted as
+medium confidence. Text from PDF attachments is merged into the body first.
 
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v   # 26 tests
+python3 -m unittest discover -s tests -v    # 38 tests
 ```
 
-## Deploy
+Covers parsing fixtures, PDF extraction, allowlist anchoring, dedupe, Telegram
+API (mock HTTP server), web auth/rate limiting, the JSON API, static assets and
+SSE delivery.
 
-```ini
-# /etc/systemd/system/otpbot.service
-[Unit]
-Description=Bank OTP relay
-After=network-online.target
+## CI and releases
 
-[Service]
-WorkingDirectory=/opt/otp-banking-bot
-EnvironmentFile=/opt/otp-banking-bot/.env
-ExecStart=/usr/bin/python3 -m otpbot
-Restart=on-failure
-RestartSec=10
+- `.github/workflows/ci.yml` byte-compiles, tests on Python 3.10/3.12/3.14,
+  builds sdist + wheel, smoke-tests the wheel (`--demo` and a real `--web`
+  login/status request), and uploads the wheel.
+- `.github/workflows/release.yml` builds on a `v*` tag and attaches artifacts.
+- `.github/dependabot.yml` keeps pip/Actions current.
 
-[Install]
-WantedBy=multi-user.target
+## Repository layout
+
+```
+otpbot/            package (parser, mailbox, store, telegram, web, app)
+otpbot/webapp/     PWA shell, styles, JS, service worker, manifest, icons
+otpbot/samples/    five .eml fixtures used by --demo and tests
+tests/             unittest suite
+deploy/            Caddyfile and systemd unit
+Dockerfile         container image (runs `otpbot --web`)
+compose.yaml       app + persistent volume
 ```
 
 ## Caveats
 
-- Email is usually *one* of several delivery paths; banks change them quietly
-  (Axis dropped email OTP for cards in 2024, Chase removed and re-added it), and
-  the channel can differ per flow (login vs 3-D Secure vs password reset).
-- IMAP polling adds up to `POLL_INTERVAL` seconds; bank email itself can take a
-  minute. Codes typically expire in 5–10 minutes.
-- A relayed code is another copy of a short-lived secret: restrict the chat,
-  consider `DELETE_AFTER_MIN`, and keep the mailbox dedicated.
-- Some OTPs live only in a PDF, occasionally password-protected; configure
-  `PDF_PASSWORDS` if the bank uses a known value such as customer ID.
+- Banks change delivery channels quietly and per flow (login vs 3-D Secure vs
+  password reset). Verify each flow and keep the allowlist current.
+- Email polling adds up to `POLL_INTERVAL` seconds; codes often expire in 5–10
+  minutes.
+- Device notifications appear while the app is open (background tab included);
+  there is no push service.
+- IMAP app passwords, not account passwords.

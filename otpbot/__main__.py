@@ -6,14 +6,17 @@ import argparse
 import logging
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from . import __version__
 from .app import OTPBot
 from .config import Config, load_config
+from .events import Events
 from .mailbox import MaildirSource, make_source
 from .store import Store
 from .telegram import ConsoleTransport, make_transport
+from .web import WebApp
 
 DEMO_ROOT = Path("/tmp/opencode/otp-bot-demo")
 
@@ -70,14 +73,49 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="otpbot", description="Bank OTP -> Telegram relay")
     parser.add_argument("--once", action="store_true", help="poll the mailbox once and exit")
     parser.add_argument("--demo", action="store_true", help="offline demo with sample emails")
+    parser.add_argument("--web", action="store_true", help="run the web dashboard / PWA")
+    parser.add_argument("--host", help="web bind address (default from WEB_HOST)")
+    parser.add_argument("--port", type=int, help="web port (default from WEB_PORT)")
     parser.add_argument("--version", action="version", version=f"otpbot {__version__}")
     args = parser.parse_args(argv)
 
     if args.demo:
         return run_demo()
+    if args.web and args.once:
+        parser.error("--web and --once cannot be combined")
 
     cfg = load_config()
+    if args.host or args.port:
+        cfg = replace(
+            cfg,
+            web_host=args.host or cfg.web_host,
+            web_port=args.port if args.port is not None else cfg.web_port,
+        )
     setup_logging(cfg.log_level)
+
+    if args.web:
+        if not cfg.web_password:
+            raise SystemExit("WEB_PASSWORD must be set to use --web")
+        store = Store(cfg.db_path)
+        bot = OTPBot(cfg, store, make_source(cfg), make_transport(cfg), events=Events())
+        web = WebApp(cfg, store, bot, bot.events)
+        try:
+            server = web.make_server()
+        except OSError as exc:
+            raise SystemExit(f"cannot bind {cfg.web_host}:{cfg.web_port}: {exc}") from None
+        log = logging.getLogger("otpbot.web")
+        log.info("web UI on %s (bind %s:%s)", web.url, cfg.web_host, cfg.web_port)
+        log.info("mail source: %s", cfg.source_label)
+        bot.start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            log.info("stopping")
+        finally:
+            bot.stop()
+            server.server_close()
+        return 0
+
     store = Store(cfg.db_path)
     source = make_source(cfg)
     transport = make_transport(cfg)

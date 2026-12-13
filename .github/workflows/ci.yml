@@ -64,6 +64,23 @@ jobs:
           /tmp/venv/bin/otpbot --version
           /tmp/venv/bin/otpbot --demo
 
+      - name: Smoke-test the web app
+        run: |
+          WEB_PASSWORD=ci-password DB_PATH=/tmp/ci-web.db \
+            MAILDIR_DIR=/tmp/opencode/otp-bot-demo/maildir \
+            /tmp/venv/bin/otpbot --web --host 127.0.0.1 --port 8099 &
+          PID=$!
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8099/api/session && break
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8099/manifest.webmanifest > /dev/null
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"password":"ci-password"}' -c /tmp/cookies \
+            http://127.0.0.1:8099/api/login > /dev/null
+          curl -fsS -b /tmp/cookies http://127.0.0.1:8099/api/status
+          kill "$PID"
+
       - name: Upload wheel
         uses: actions/upload-artifact@v4
         with:

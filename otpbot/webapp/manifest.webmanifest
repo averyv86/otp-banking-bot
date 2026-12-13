@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "OTP Relay",
+  "short_name": "OTP",
+  "description": "Bank one-time codes, relayed from your inbox to this device.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#060a12",
+  "theme_color": "#0b1220",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Check mail now",
+      "short_name": "Check",
+      "description": "Poll the bank mailbox immediately",
+      "url": "/?action=check",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

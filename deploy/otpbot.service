@@ -1,0 +1,17 @@
+[Unit]
+Description=OTP Relay (web dashboard + mail relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/otp-banking-bot
+EnvironmentFile=/opt/otp-banking-bot/.env
+ExecStart=/usr/bin/python3 -m otpbot --web
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

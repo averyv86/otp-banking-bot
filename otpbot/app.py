@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 
 from .config import Config
+from .events import Events
 from .mailbox import RawMessage
 from .parser import ParsedOTP, extract_otp
 from .store import Store
@@ -58,11 +60,13 @@ class OTPBot:
         store: Store,
         source,
         transport: TelegramClient | ConsoleTransport,
+        events: Events | None = None,
     ) -> None:
         self.cfg = cfg
         self.store = store
         self.source = source
         self.transport = transport
+        self.events = events or Events()
         stored_chat = store.get_meta("chat_id")
         self.chat_id: int | None = (
             cfg.telegram_chat_id or (int(stored_chat) if stored_chat else None)
@@ -70,6 +74,9 @@ class OTPBot:
         self._stop = threading.Event()
         self._mail_lock = threading.Lock()
         self._warned: set[int] = set()
+        self._started = False
+        self._mail_thread: threading.Thread | None = None
+        self._tg_thread: threading.Thread | None = None
 
     # -- lifecycle ----------------------------------------------------------
     def run(self) -> None:
@@ -84,24 +91,42 @@ class OTPBot:
             except TelegramError as exc:
                 raise SystemExit(f"Telegram rejected the token: {exc}") from None
 
-        thread = threading.Thread(target=self._mail_loop, name="mail-poll", daemon=True)
-        thread.start()
+        self.start()
         try:
-            self._telegram_loop()
+            while not self._stop.wait(1):
+                pass
         except KeyboardInterrupt:
             log.info("stopping")
         finally:
-            self._stop.set()
-            thread.join(timeout=5)
+            self.stop()
+
+    def start(self) -> None:
+        """Start mail polling (and Telegram polling when configured)."""
+        if self._started:
+            return
+        self._started = True
+        self._mail_thread = threading.Thread(
+            target=self._mail_loop, name="mail-poll", daemon=True
+        )
+        self._mail_thread.start()
+        if isinstance(self.transport, TelegramClient):
+            self._tg_thread = threading.Thread(
+                target=self._telegram_loop, name="telegram", daemon=True
+            )
+            self._tg_thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        for thread in (self._mail_thread, self._tg_thread):
+            if thread is not None:
+                thread.join(timeout=5)
 
     # -- mail ---------------------------------------------------------------
     def check_mail(self) -> int:
         """Fetch new mail, record it, relay codes. Returns codes forwarded."""
         with self._mail_lock:
             if self.store.get_meta("paused") == "1":
+                self.events.publish({"type": "status"})
                 return 0
             last_uid = self.store.last_uid()
             try:
@@ -142,6 +167,7 @@ class OTPBot:
             if newest is not None:
                 self.store.set_last_uid(newest)
             self.store.set_meta("last_check", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            self.events.publish({"type": "status"})
             return forwarded
 
     def _mail_loop(self) -> None:
@@ -153,6 +179,34 @@ class OTPBot:
                 log.exception("mail poll failed")
             self._stop.wait(self.cfg.poll_interval)
 
+    def allowlist(self) -> tuple[str, ...]:
+        """Effective allowlist: a saved override if present, else the env value."""
+        raw = self.store.get_meta("allowlist")
+        if raw is None:
+            return self.cfg.sender_allowlist
+        try:
+            values = json.loads(raw)
+        except (TypeError, ValueError):
+            return self.cfg.sender_allowlist
+        if not isinstance(values, list):
+            return self.cfg.sender_allowlist
+        return tuple(str(v).strip().lower() for v in values if str(v).strip())
+
+    def set_allowlist(self, patterns: list[str]) -> tuple[str, ...]:
+        cleaned = []
+        for pattern in patterns[:100]:
+            value = str(pattern).strip().lower()
+            if value and len(value) <= 100 and value not in cleaned:
+                cleaned.append(value)
+        self.store.set_meta("allowlist", json.dumps(cleaned))
+        self.events.publish({"type": "status"})
+        return tuple(cleaned)
+
+    def reset_allowlist(self) -> tuple[str, ...]:
+        self.store.delete_meta("allowlist")
+        self.events.publish({"type": "status"})
+        return self.cfg.sender_allowlist
+
     def _sender_allowed(self, sender: str) -> bool:
         """Empty allowlist accepts everything.
 
@@ -161,7 +215,7 @@ class OTPBot:
         ``alerts@hsbc.co.uk.evil.com``); other entries are substrings of the
         whole header, useful for display names and processor identifiers.
         """
-        patterns = self.cfg.sender_allowlist
+        patterns = self.allowlist()
         if not patterns:
             return True
         lowered = sender.lower()
@@ -177,19 +231,40 @@ class OTPBot:
         return False
 
     def _notify(self, message: RawMessage, otp: ParsedOTP) -> None:
+        sent = False
+        if self.chat_id is not None:
+            text = self._format_otp(message, otp)
+            for attempt in (1, 2):
+                try:
+                    sent_id = self.transport.send_message(self.chat_id, text)
+                    self.store.mark_forwarded(message.message_id, self.chat_id, sent_id)
+                    sent = True
+                    break
+                except TelegramError as exc:
+                    log.warning("send failed (attempt %d): %s", attempt, exc)
+                    if attempt == 1:
+                        self._stop.wait(2)
+        self.events.publish(
+            {
+                "type": "code",
+                "message_id": message.message_id,
+                "code": otp.code,
+                "bank": otp.bank,
+                "confidence": otp.confidence,
+                "received_at": message.received_at,
+                "subject": message.subject,
+                "forwarded": sent,
+            }
+        )
+
+    def send_test_message(self) -> int | None:
+        if not isinstance(self.transport, TelegramClient):
+            raise RuntimeError("Telegram is not configured (no bot token)")
         if self.chat_id is None:
-            return
-        text = self._format_otp(message, otp)
-        for attempt in (1, 2):
-            try:
-                sent_id = self.transport.send_message(self.chat_id, text)
-                self.store.mark_forwarded(message.message_id, self.chat_id, sent_id)
-                return
-            except TelegramError as exc:
-                log.warning("send failed (attempt %d): %s", attempt, exc)
-                if attempt == 2:
-                    return
-                self._stop.wait(2)
+            raise RuntimeError("No Telegram chat is bound yet — send /start to the bot")
+        return self.transport.send_message(
+            self.chat_id, "✅ OTP Relay test message — the bot is connected."
+        )
 
     def _format_otp(self, message: RawMessage, otp: ParsedOTP, sample: bool = False) -> str:
         head = f"🔐 OTP · {otp.bank}" if otp.bank else "🔐 OTP"
@@ -339,10 +414,12 @@ class OTPBot:
 
     def _cmd_pause(self, text: str, chat_id: int) -> None:
         self.store.set_meta("paused", "1")
+        self.events.publish({"type": "status"})
         self.transport.send_message(chat_id, "⏸ Forwarding paused. /resume to restart.")
 
     def _cmd_resume(self, text: str, chat_id: int) -> None:
         self.store.set_meta("paused", "0")
+        self.events.publish({"type": "status"})
         self.transport.send_message(chat_id, "▶️ Forwarding resumed.")
 
     def _cmd_demo(self, text: str, chat_id: int) -> None:

@@ -67,6 +67,15 @@ class Config:
     delete_after_min: int = 0
     max_email_bytes: int = 512 * 1024
     log_level: str = "INFO"
+    # Web / PWA
+    web_host: str = "0.0.0.0"
+    web_port: int = 8080
+    web_password: str = ""
+    secret_key: str = ""
+    tls_cert: str = ""
+    tls_key: str = ""
+    trust_proxy: bool = False
+    session_days: int = 30
 
     @property
     def transport(self) -> str:
@@ -118,6 +127,14 @@ def load_config() -> Config:
         delete_after_min=max(0, _int("DELETE_AFTER_MIN", 0)),
         max_email_bytes=max(64_000, _int("MAX_EMAIL_BYTES", 512 * 1024)),
         log_level=_env("LOG_LEVEL", "INFO").upper(),
+        web_host=_env("WEB_HOST", "0.0.0.0"),
+        web_port=_int("WEB_PORT", 8080),
+        web_password=_env("WEB_PASSWORD"),
+        secret_key=_env("SECRET_KEY"),
+        tls_cert=_env("TLS_CERT"),
+        tls_key=_env("TLS_KEY"),
+        trust_proxy=_env("TRUST_PROXY", "0").lower() in {"1", "true", "yes"},
+        session_days=max(1, _int("SESSION_DAYS", 30)),
     )
     cfg.validate()
     return cfg

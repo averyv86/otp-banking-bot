@@ -82,6 +82,10 @@ class Store:
                 (key, value),
             )
 
+    def delete_meta(self, key: str) -> None:
+        with self._connect() as db:
+            db.execute("DELETE FROM meta WHERE key = ?", (key,))
+
     # -- messages -----------------------------------------------------------
     def has_message(self, message_id: str) -> bool:
         with self._connect() as db:
@@ -143,12 +147,15 @@ class Store:
 
     # -- queries ------------------------------------------------------------
     def recent_codes(self, limit: int = 5) -> list[CodeRecord]:
+        return self.codes_page(limit, 0)
+
+    def codes_page(self, limit: int = 20, offset: int = 0) -> list[CodeRecord]:
         with self._connect() as db:
             rows = db.execute(
                 "SELECT message_id, code, confidence, bank, sender, subject,"
                 " received_at, created_at, forwarded_at FROM messages"
-                " WHERE code IS NOT NULL ORDER BY created_at DESC LIMIT ?",
-                (limit,),
+                " WHERE code IS NOT NULL ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (limit, offset),
             ).fetchall()
         return [CodeRecord(**dict(row)) for row in rows]
 

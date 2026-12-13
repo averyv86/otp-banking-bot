@@ -1,0 +1,5 @@
+# Replace with your domain, then run: caddy run --config deploy/Caddyfile
+otp.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}
