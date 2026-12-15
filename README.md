@@ -45,6 +45,36 @@ python3 -m otpbot --web
 # open http://localhost:8080 and sign in
 ```
 
+### One-click start (local)
+
+- **macOS:** double-click `start.command` (right-click → Open the first time).
+- **Windows:** double-click `start.bat`.
+- **Linux:** run `./start.sh`.
+
+The launcher creates `.venv`, installs dependencies, asks once for your Gmail
+address and app password, writes `.env`, starts the dashboard at
+`http://localhost:8080`, and opens the browser. It prints the generated
+dashboard password on first run (stored in `.env`).
+
+### One-click cloud deploy (Render)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/averyv86/otp-banking-bot)
+
+1. Click the button, connect GitHub and pick this repository.
+2. Enter `WEB_PASSWORD`, `IMAP_HOST=imap.gmail.com`, `IMAP_USER`,
+   `IMAP_PASSWORD`; the US-bank allowlist and `TRUST_PROXY=1` are pre-set.
+3. Deploy, open the `https://…onrender.com` URL, sign in, and install the PWA.
+
+Render's free plan sleeps after 15 minutes without traffic, which also pauses
+mail polling; a paid instance keeps it always-on. Uncomment the `disk:` block in
+`render.yaml` on a paid plan to keep SQLite history across deploys.
+
+### Deploy button in GitHub
+
+Actions → **Deploy** → *Run workflow* triggers the Render deploy hook. Add the
+hook URL as the `RENDER_DEPLOY_HOOK` repository secret (Render → service →
+Settings → Deploy Hook). Render also redeploys automatically on pushes to `main`.
+
 The dashboard is served at `/`; the PWA manifest, service worker and icons are
 served from the same origin. To install: Chrome/Edge → install icon in the
 address bar; iPhone → Share → *Add to Home Screen*. Installability and
@@ -79,7 +109,7 @@ python3 -m otpbot --demo   # offline demo
 | `INITIAL_LOOKBACK_HOURS` | 24 | First-run search window |
 | `DELETE_AFTER_MIN` | 0 | Auto-delete relayed Telegram messages |
 | `WEB_PASSWORD` | – | Dashboard password (**required** for `--web`) |
-| `WEB_HOST` / `WEB_PORT` | `0.0.0.0` / 8080 | Bind address and port |
+| `WEB_HOST` / `WEB_PORT` | `0.0.0.0` / 8080 | Bind address and port (`PORT` is honored on Render/Heroku-style hosts) |
 | `SECRET_KEY` | generated | Cookie signing key (persisted in SQLite if empty) |
 | `SESSION_DAYS` | 30 | Login lifetime |
 | `TLS_CERT` / `TLS_KEY` | – | Serve HTTPS directly (otherwise use a proxy) |
@@ -166,6 +196,9 @@ otpbot/webapp/     PWA shell, styles, JS, service worker, manifest, icons
 otpbot/samples/    five .eml fixtures used by --demo and tests
 tests/             unittest suite
 deploy/            Caddyfile and systemd unit
+start.sh           one-click local launcher (macOS/Linux)
+start.bat          one-click local launcher (Windows)
+render.yaml        one-click Render blueprint
 Dockerfile         container image (runs `otpbot --web`)
 compose.yaml       app + persistent volume
 ```

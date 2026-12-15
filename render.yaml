@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: otp-relay
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/session
+    autoDeploy: true
+    envVars:
+      - key: WEB_PASSWORD
+        sync: false
+      - key: IMAP_HOST
+        sync: false
+      - key: IMAP_PORT
+        value: "993"
+      - key: IMAP_USER
+        sync: false
+      - key: IMAP_PASSWORD
+        sync: false
+      - key: IMAP_FOLDER
+        value: INBOX
+      - key: SENDER_ALLOWLIST
+        value: "@chase.com,@bankofamerica.com,@wellsfargo.com,@citi.com,@citibank.com,@capitalone.com,@discover.com,@usbank.com,@pnc.com,@td.com,@truist.com,@bmo.com,@hsbc.com,@ally.com,@schwab.com,@fidelity.com,@americanexpress.com,@barclaysus.com,@synchronybank.com,@usaa.com,@navyfederal.org,@fifththird.com,@regions.com,@key.com,@huntington.com,@citizensbank.com,@santanderbank.com,@sofi.com,@enfactnotifications.com,@pscu.org"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DB_PATH
+        value: /data/otpbot.sqlite3
+      - key: POLL_INTERVAL
+        value: "15"
+      - key: SESSION_DAYS
+        value: "30"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: PDF_PASSWORDS
+        sync: false
+    # Free instances have an ephemeral disk; uncomment on a paid plan to keep
+    # SQLite history and sessions across deploys.
+    # disk:
+    #   name: otpbot-data
+    #   mountPath: /data
+    #   sizeGB: 1

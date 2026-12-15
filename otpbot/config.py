@@ -109,6 +109,7 @@ def load_config() -> Config:
     load_dotenv()
     chat_id = _env("TELEGRAM_CHAT_ID")
     maildir = _env("MAILDIR_DIR")
+    host_port = _int("PORT", 8080)
     cfg = Config(
         telegram_token=_env("TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=int(chat_id) if chat_id else None,
@@ -128,7 +129,7 @@ def load_config() -> Config:
         max_email_bytes=max(64_000, _int("MAX_EMAIL_BYTES", 512 * 1024)),
         log_level=_env("LOG_LEVEL", "INFO").upper(),
         web_host=_env("WEB_HOST", "0.0.0.0"),
-        web_port=_int("WEB_PORT", 8080),
+        web_port=_int("WEB_PORT", host_port),
         web_password=_env("WEB_PASSWORD"),
         secret_key=_env("SECRET_KEY"),
         tls_cert=_env("TLS_CERT"),

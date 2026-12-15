@@ -1,10 +1,11 @@
 .git
 .github
 data
+.run
+.venv
 dist
 build
 __pycache__
 *.pyc
 *.egg-info
 .env
-.venv
