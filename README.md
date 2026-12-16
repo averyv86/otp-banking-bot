@@ -99,7 +99,9 @@ curl -X POST https://your-host/api/ingest \
 ```
 
 - `text` is required; `sender` is optional (bank label + allowlist); `received_at`
-  accepts ISO time or epoch seconds.
+  accepts ISO time or epoch seconds. The token may be in the JSON body, the
+  `X-Ingest-Token` header, or the URL query (`?token=…`); GET and form posts are
+  accepted, so simple forwarder apps work too.
 - The endpoint is public but token-protected. Use HTTPS.
 - For SMS senders use **plain** allowlist entries (`hsbc`, `chase`); `@domain`
   patterns only match email addresses. Leave the allowlist empty to accept all.
@@ -203,7 +205,7 @@ medium confidence. Text from PDF attachments is merged into the body first.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 41 tests
+python3 -m unittest discover -s tests -v    # 42 tests
 ```
 
 Covers parsing fixtures, PDF extraction, allowlist anchoring, dedupe, Telegram

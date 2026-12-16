@@ -318,7 +318,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "text is required"})
             return
         sender = pick("sender", "from").strip() or "SMS"
-        received = pick("received_at", "timestamp")
+        received = pick("received_at", "timestamp", "receivedStamp", "receive_time")
         if received and received.isdigit():
             received = datetime.fromtimestamp(
                 int(received) / (1000 if len(received) > 10 else 1), timezone.utc
