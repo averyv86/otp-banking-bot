@@ -204,6 +204,13 @@ class WebAppTests(unittest.TestCase):
         )
         self.assertEqual(status, 401)
 
+    def test_ingest_token_in_query(self):
+        status, body, _ = self.request(
+            "/api/ingest?token=ingest-secret&from=HSBC&text=Your+code+is+445566"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["code"], "445566")
+
     def test_ingest_token_in_status(self):
         self.login()
         status, data = self.json("/api/status")

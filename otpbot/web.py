@@ -159,8 +159,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(200, {"authenticated": False},
                        cookies=[self._cookie("", 0)])
             return
-        if path == "/api/ingest" and method == "POST":
-            self._ingest()
+        if path == "/api/ingest" and method in ("GET", "POST"):
+            self._ingest(query)
             return
         if not self._authed():
             self._json(401, {"error": "authentication required"})
@@ -293,22 +293,38 @@ class _Handler(BaseHTTPRequestHandler):
         self.app.bot.set_allowlist(patterns)
         self._json(200, self._allowlist())
 
-    def _ingest(self) -> None:
+    def _ingest(self, query: dict[str, list[str]]) -> None:
         body = self._body()
-        token = self.headers.get("X-Ingest-Token") or str(body.get("token") or "")
+        token = (
+            self.headers.get("X-Ingest-Token")
+            or str(body.get("token") or "")
+            or query.get("token", [""])[0]
+        )
         if not hmac.compare_digest(token, self.app.ingest_token):
             self._json(401, {"error": "invalid ingest token"})
             return
-        text = str(body.get("text") or body.get("message") or "").strip()
+
+        def pick(*keys: str) -> str:
+            for key in keys:
+                if body.get(key) not in (None, ""):
+                    return str(body[key])
+            for key in keys:
+                if query.get(key):
+                    return query[key][0]
+            return ""
+
+        text = pick("text", "message", "content", "msg").strip()
         if not text:
             self._json(400, {"error": "text is required"})
             return
-        sender = str(body.get("sender") or body.get("from") or "SMS").strip()
-        received = body.get("received_at") or body.get("timestamp")
-        if isinstance(received, (int, float)):
-            received = datetime.fromtimestamp(received, timezone.utc).isoformat(timespec="seconds")
-        elif received is not None:
-            received = str(received)
+        sender = pick("sender", "from").strip() or "SMS"
+        received = pick("received_at", "timestamp")
+        if received and received.isdigit():
+            received = datetime.fromtimestamp(
+                int(received) / (1000 if len(received) > 10 else 1), timezone.utc
+            ).isoformat(timespec="seconds")
+        elif not received:
+            received = None
         self._json(200, self.app.bot.ingest_text(sender, text, received))
 
     def _telegram_test(self) -> None:
@@ -450,6 +466,12 @@ class _Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length else b""
         if not raw:
             return {}
+        content_type = self.headers.get("Content-Type", "").lower()
+        if "application/x-www-form-urlencoded" in content_type:
+            return {
+                key: values[0]
+                for key, values in parse_qs(raw.decode("utf-8", "replace")).items()
+            }
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
