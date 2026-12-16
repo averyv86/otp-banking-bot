@@ -184,6 +184,8 @@ function renderStatus() {
   $("fact-delete").textContent = status.delete_after_min
     ? `${status.delete_after_min} min`
     : "off";
+  $("fact-ingest").textContent = `${location.origin}${status.ingest.url}`;
+  $("fact-ingest-token").textContent = status.ingest.token;
   $("fact-version").textContent = status.version;
 
   const textarea = $("allowlist");

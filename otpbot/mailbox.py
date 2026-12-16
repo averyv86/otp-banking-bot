@@ -263,11 +263,20 @@ class MaildirSource:
         return messages
 
 
-def make_source(cfg) -> ImapSource | MaildirSource:
+class NullSource:
+    """No mailbox configured; codes arrive via POST /api/ingest."""
+
+    def fetch_new(self, last_uid: int | None) -> list[RawMessage]:
+        return []
+
+
+def make_source(cfg) -> ImapSource | MaildirSource | NullSource:
     if cfg.maildir_dir:
         return MaildirSource(cfg.maildir_dir, cfg.max_email_bytes, cfg.pdf_passwords)
-    return ImapSource(
-        cfg.imap_host, cfg.imap_port, cfg.imap_user, cfg.imap_password,
-        cfg.imap_folder, cfg.initial_lookback_hours, cfg.max_email_bytes,
-        cfg.pdf_passwords,
-    )
+    if cfg.imap_host and cfg.imap_user:
+        return ImapSource(
+            cfg.imap_host, cfg.imap_port, cfg.imap_user, cfg.imap_password,
+            cfg.imap_folder, cfg.initial_lookback_hours, cfg.max_email_bytes,
+            cfg.pdf_passwords,
+        )
+    return NullSource()

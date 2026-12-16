@@ -20,6 +20,9 @@ Watches a mailbox, extracts bank one-time codes and relays them to Telegram
   `alerts@hsbc.co.uk.evil.com`; plain entries match the header. Non-matching
   codes are recorded and shown, but not relayed.
 - **Telegram** relay and commands, when a bot token is configured.
+- **SMS / app-notification ingest** for banks that don't email codes: a
+  token-protected `POST /api/ingest` endpoint accepts forwarded SMS or
+  notification text from an Android forwarder or any script.
 - **Web dashboard / PWA**: sign in, see the latest code and history, copy with
   one tap, check mail, pause/resume, edit the allowlist, test Telegram, install
   to the home screen, and receive device alerts while the app is open.
@@ -83,6 +86,32 @@ notifications require HTTPS (localhost is exempt).
 The first `/start` message to your Telegram bot binds the chat; without a bot
 token the dashboard still works and shows codes as `not relayed`.
 
+### SMS or app OTP (when the bank doesn't email)
+
+Open **Settings** in the dashboard — it shows the **Ingest URL** and **token**.
+POST JSON from an Android SMS/notification forwarder (SMS Forwarder, Tasker,
+Notification Forwarder, etc.):
+
+```bash
+curl -X POST https://your-host/api/ingest \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"…","sender":"HSBC","text":"Your OTP is 123456. Do not share it."}'
+```
+
+- `text` is required; `sender` is optional (bank label + allowlist); `received_at`
+  accepts ISO time or epoch seconds.
+- The endpoint is public but token-protected. Use HTTPS.
+- For SMS senders use **plain** allowlist entries (`hsbc`, `chase`); `@domain`
+  patterns only match email addresses. Leave the allowlist empty to accept all.
+- Duplicate forwards are ignored by a hash of sender + text + timestamp.
+
+Android is easiest (apps can read SMS and notifications). On iPhone, use a
+Shortcut or notification-forwarding app that can POST JSON, or keep the bank's
+email copy if one exists.
+
+If you have no mailbox at all, leave the Gmail fields blank — the bot starts in
+SMS-only mode and the ingest endpoint is the only source.
+
 ### CLI modes
 
 ```bash
@@ -111,6 +140,7 @@ python3 -m otpbot --demo   # offline demo
 | `WEB_PASSWORD` | – | Dashboard password (**required** for `--web`) |
 | `WEB_HOST` / `WEB_PORT` | `0.0.0.0` / 8080 | Bind address and port (`PORT` is honored on Render/Heroku-style hosts) |
 | `SECRET_KEY` | generated | Cookie signing key (persisted in SQLite if empty) |
+| `INGEST_TOKEN` | generated | Token for `POST /api/ingest` (SMS/app forwarders) |
 | `SESSION_DAYS` | 30 | Login lifetime |
 | `TLS_CERT` / `TLS_KEY` | – | Serve HTTPS directly (otherwise use a proxy) |
 | `TRUST_PROXY` | 0 | Trust `X-Forwarded-Proto` / `X-Forwarded-For` behind a proxy |
@@ -173,12 +203,12 @@ medium confidence. Text from PDF attachments is merged into the body first.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 38 tests
+python3 -m unittest discover -s tests -v    # 41 tests
 ```
 
 Covers parsing fixtures, PDF extraction, allowlist anchoring, dedupe, Telegram
-API (mock HTTP server), web auth/rate limiting, the JSON API, static assets and
-SSE delivery.
+API (mock HTTP server), web auth/rate limiting, the JSON API, static assets, SSE
+delivery, and SMS ingest.
 
 ## CI and releases
 

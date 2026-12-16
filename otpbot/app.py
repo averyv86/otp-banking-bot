@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import threading
@@ -178,6 +179,46 @@ class OTPBot:
             except Exception:
                 log.exception("mail poll failed")
             self._stop.wait(self.cfg.poll_interval)
+
+    def ingest_text(self, sender: str, text: str, received_at: str | None = None) -> dict:
+        """Parse an SMS / app notification pushed by an external forwarder."""
+        sender = (sender or "SMS")[:200]
+        text = (text or "")[:8000]
+        received = received_at or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        message_id = "sms:" + hashlib.sha1(
+            f"{sender}|{text}|{received}".encode()
+        ).hexdigest()[:32]
+        if self.store.has_message(message_id):
+            return {"duplicate": True, "message_id": message_id}
+
+        parsed = extract_otp(text, "SMS", sender)
+        self.store.record_message(
+            message_id=message_id,
+            uid=0,
+            sender=sender,
+            subject="SMS",
+            received_at=received,
+            code=parsed.code if parsed else None,
+            confidence=parsed.confidence if parsed else None,
+            bank=parsed.bank if parsed else "",
+        )
+        allowed = bool(parsed) and self._sender_allowed(sender)
+        if parsed and allowed:
+            message = RawMessage(
+                uid=0, message_id=message_id, sender=sender, subject="SMS",
+                received_at=received, body=text,
+            )
+            log.info("SMS code %s from %r", parsed.code, sender)
+            self._notify(message, parsed)
+        self.events.publish({"type": "status"})
+        return {
+            "duplicate": False,
+            "message_id": message_id,
+            "code": parsed.code if parsed else None,
+            "bank": parsed.bank if parsed else "",
+            "confidence": parsed.confidence if parsed else None,
+            "relayed": allowed,
+        }
 
     def allowlist(self) -> tuple[str, ...]:
         """Effective allowlist: a saved override if present, else the env value."""

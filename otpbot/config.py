@@ -72,6 +72,7 @@ class Config:
     web_port: int = 8080
     web_password: str = ""
     secret_key: str = ""
+    ingest_token: str = ""
     tls_cert: str = ""
     tls_key: str = ""
     trust_proxy: bool = False
@@ -85,19 +86,14 @@ class Config:
     def source_label(self) -> str:
         if self.maildir_dir:
             return f"maildir:{self.maildir_dir}"
-        if self.imap_host:
+        if self.imap_host and self.imap_user:
             return f"imap:{self.imap_user}@{self.imap_host}/{self.imap_folder}"
-        return "none"
+        return "none (SMS/ingest only)"
 
     def validate(self) -> None:
-        if not (self.maildir_dir or (self.imap_host and self.imap_user)):
-            raise SystemExit(
-                "No mail source configured. Set IMAP_HOST/IMAP_USER/IMAP_PASSWORD "
-                "or MAILDIR_DIR (see .env.example)."
-            )
         if self.maildir_dir and not self.maildir_dir.is_dir():
             raise SystemExit(f"MAILDIR_DIR does not exist: {self.maildir_dir}")
-        if self.imap_host and not self.imap_password:
+        if self.imap_host and not self.imap_password and self.imap_user:
             raise SystemExit("IMAP_PASSWORD is required when IMAP_HOST is set.")
         if self.telegram_token and self.telegram_chat_id is None:
             pass  # first /start binds the chat
@@ -132,6 +128,7 @@ def load_config() -> Config:
         web_port=_int("WEB_PORT", host_port),
         web_password=_env("WEB_PASSWORD"),
         secret_key=_env("SECRET_KEY"),
+        ingest_token=_env("INGEST_TOKEN"),
         tls_cert=_env("TLS_CERT"),
         tls_key=_env("TLS_KEY"),
         trust_proxy=_env("TRUST_PROXY", "0").lower() in {"1", "true", "yes"},

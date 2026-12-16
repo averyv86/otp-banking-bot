@@ -27,12 +27,17 @@ if errorlevel 1 (
   echo.
   echo Gmail setup: use an App Password ^(Google Account ^> Security ^> App passwords^).
   echo It is 16 characters; your normal Gmail password will not work.
+  echo Press Enter at the address prompt if you only use SMS/app OTP.
   set /p EMAIL=Gmail address: 
-  set /p APPPW=Gmail app password: 
-  set "EMAIL=%EMAIL: =%"
-  set "APPPW=%APPPW: =%"
-  powershell -NoProfile -Command "$c=Get-Content .env; $c=$c -replace '^IMAP_HOST=.*','IMAP_HOST=imap.gmail.com'; $c=$c -replace '^IMAP_USER=.*','IMAP_USER=%EMAIL%'; $c=$c -replace '^IMAP_PASSWORD=.*','IMAP_PASSWORD=%APPPW%'; Set-Content .env $c"
-  echo Saved Gmail settings to .env
+  if defined EMAIL (
+    set /p APPPW=Gmail app password: 
+    set "EMAIL=%EMAIL: =%"
+    set "APPPW=%APPPW: =%"
+    powershell -NoProfile -Command "$c=Get-Content .env; $c=$c -replace '^IMAP_HOST=.*','IMAP_HOST=imap.gmail.com'; $c=$c -replace '^IMAP_USER=.*','IMAP_USER=%EMAIL%'; $c=$c -replace '^IMAP_PASSWORD=.*','IMAP_PASSWORD=%APPPW%'; Set-Content .env $c"
+    echo Saved Gmail settings to .env
+  ) else (
+    echo SMS-only mode: forward codes to the Ingest URL shown in Settings.
+  )
 )
 
 start "" http://localhost:8080

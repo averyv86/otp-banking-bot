@@ -12,6 +12,7 @@ import secrets
 import ssl
 import threading
 import time
+from datetime import datetime, timezone
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -158,6 +159,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(200, {"authenticated": False},
                        cookies=[self._cookie("", 0)])
             return
+        if path == "/api/ingest" and method == "POST":
+            self._ingest()
+            return
         if not self._authed():
             self._json(401, {"error": "authentication required"})
             return
@@ -230,6 +234,10 @@ class _Handler(BaseHTTPRequestHandler):
                 "env": list(self.app.cfg.sender_allowlist),
             },
             "delete_after_min": self.app.cfg.delete_after_min,
+            "ingest": {
+                "url": "/api/ingest",
+                "token": self.app.ingest_token,
+            },
             "version": __version__,
         }
 
@@ -284,6 +292,24 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self.app.bot.set_allowlist(patterns)
         self._json(200, self._allowlist())
+
+    def _ingest(self) -> None:
+        body = self._body()
+        token = self.headers.get("X-Ingest-Token") or str(body.get("token") or "")
+        if not hmac.compare_digest(token, self.app.ingest_token):
+            self._json(401, {"error": "invalid ingest token"})
+            return
+        text = str(body.get("text") or body.get("message") or "").strip()
+        if not text:
+            self._json(400, {"error": "text is required"})
+            return
+        sender = str(body.get("sender") or body.get("from") or "SMS").strip()
+        received = body.get("received_at") or body.get("timestamp")
+        if isinstance(received, (int, float)):
+            received = datetime.fromtimestamp(received, timezone.utc).isoformat(timespec="seconds")
+        elif received is not None:
+            received = str(received)
+        self._json(200, self.app.bot.ingest_text(sender, text, received))
 
     def _telegram_test(self) -> None:
         try:
@@ -450,6 +476,11 @@ class WebApp:
             secret = secrets.token_urlsafe(32)
             store.set_meta("web_secret", secret)
         self.sessions = Sessions(secret, cfg.web_password, cfg.session_days)
+
+        self.ingest_token = cfg.ingest_token or store.get_meta("ingest_token")
+        if not self.ingest_token:
+            self.ingest_token = secrets.token_urlsafe(24)
+            store.set_meta("ingest_token", self.ingest_token)
 
         self._failures: dict[str, list[float]] = {}
         self._failure_lock = threading.Lock()

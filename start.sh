@@ -33,10 +33,12 @@ if ! grep -Eq '^IMAP_USER=.+' .env; then
   echo
   echo "Gmail setup: use an App Password (Google Account → Security → App passwords)."
   echo "It is 16 characters; your normal Gmail password will not work."
+  echo "Press Enter at the address prompt if you only use SMS/app OTP."
   read -r -p "Gmail address: " EMAIL
-  read -r -s -p "Gmail app password: " APP_PASSWORD
-  echo
-  python - "$EMAIL" "$APP_PASSWORD" <<'PY'
+  if [ -n "$EMAIL" ]; then
+    read -r -s -p "Gmail app password: " APP_PASSWORD
+    echo
+    python - "$EMAIL" "$APP_PASSWORD" <<'PY'
 import pathlib, sys
 values = {
     "IMAP_HOST": "imap.gmail.com",
@@ -58,7 +60,10 @@ for key, value in values.items():
         out.append(f"{key}={value}")
 path.write_text("\n".join(out) + "\n")
 PY
-  echo "Saved Gmail settings to .env"
+    echo "Saved Gmail settings to .env"
+  else
+    echo "SMS-only mode: forward codes to the Ingest URL shown in Settings."
+  fi
 fi
 
 URL="http://localhost:8080"

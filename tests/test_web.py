@@ -60,6 +60,7 @@ class WebAppTests(unittest.TestCase):
             web_host="127.0.0.1",
             web_port=0,
             web_password="s3cret",
+            ingest_token="ingest-secret",
             sender_allowlist=("@hsbc.co.uk",),
         )
         self.store = Store(self.cfg.db_path)
@@ -175,11 +176,39 @@ class WebAppTests(unittest.TestCase):
 
         status, body, headers = self.request("/sw.js")
         self.assertEqual(status, 200)
-        self.assertIn(b"otp-relay-v2", body)
+        self.assertIn(b"otp-relay-v3", body)
 
         status, body, headers = self.request("/static/icon-192.png")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "image/png")
+
+    def test_ingest_sms_code(self):
+        payload = {
+            "token": "ingest-secret",
+            "sender": "HSBC",
+            "text": "Your OTP is 918273. Do not share it.",
+            "received_at": "2026-12-16T10:00:00+00:00",
+        }
+        status, data = self.json("/api/ingest", "POST", payload)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["code"], "918273")
+
+        status, data = self.json("/api/ingest", "POST", payload)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["duplicate"])
+        self.assertEqual(self.store.stats()["codes"], 1)
+
+    def test_ingest_rejects_bad_token(self):
+        status, data = self.json(
+            "/api/ingest", "POST", {"token": "wrong", "text": "code 123456"}
+        )
+        self.assertEqual(status, 401)
+
+    def test_ingest_token_in_status(self):
+        self.login()
+        status, data = self.json("/api/status")
+        self.assertEqual(data["ingest"]["url"], "/api/ingest")
+        self.assertEqual(data["ingest"]["token"], "ingest-secret")
 
     def test_logout_clears_session(self):
         self.login()
