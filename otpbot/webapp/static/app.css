@@ -217,6 +217,8 @@ textarea:focus, input:focus { outline: 2px solid rgba(45, 212, 191, 0.5); outlin
 .facts > div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 .facts dt { color: var(--muted); font-size: 0.8rem; }
 .facts dd { margin: 0; font-size: 0.8rem; text-align: right; overflow-wrap: anywhere; }
+.facts dd.copyable { cursor: pointer; border-bottom: 1px dotted rgba(148, 163, 184, 0.4); }
+.facts dd.copyable:hover { color: var(--accent); }
 
 /* ---------- footer / login ---------- */
 .footer {
@@ -234,6 +236,20 @@ textarea:focus, input:focus { outline: 2px solid rgba(45, 212, 191, 0.5); outlin
 }
 .login-card h1 { margin-top: 4px; }
 .login-card .brand { margin-bottom: 6px; }
+
+/* ---------- dialog ---------- */
+.dialog {
+  width: min(440px, calc(100% - 32px));
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card-solid);
+  color: var(--text);
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+.dialog::backdrop { background: rgba(3, 7, 15, 0.65); backdrop-filter: blur(4px); }
+.dialog form { display: flex; flex-direction: column; gap: 10px; }
+.dialog h2 { margin-bottom: 2px; }
 
 /* ---------- toasts ---------- */
 .toasts {

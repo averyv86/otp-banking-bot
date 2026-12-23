@@ -176,7 +176,7 @@ class WebAppTests(unittest.TestCase):
 
         status, body, headers = self.request("/sw.js")
         self.assertEqual(status, 200)
-        self.assertIn(b"otp-relay-v3", body)
+        self.assertIn(b"otp-relay-v6", body)
 
         status, body, headers = self.request("/static/icon-192.png")
         self.assertEqual(status, 200)
@@ -210,6 +210,21 @@ class WebAppTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["code"], "445566")
+
+    def test_manual_code_entry(self):
+        self.login()
+        status, data = self.json(
+            "/api/manual", "POST", {"text": "Your OTP is 556677. Do not share it."}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["code"], "556677")
+        status, data = self.json("/api/codes?limit=1")
+        self.assertEqual(data["codes"][0]["code"], "556677")
+
+    def test_manual_code_requires_text(self):
+        self.login()
+        status, data = self.json("/api/manual", "POST", {"text": "  "})
+        self.assertEqual(status, 400)
 
     def test_ingest_token_in_status(self):
         self.login()

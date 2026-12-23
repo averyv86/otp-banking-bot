@@ -172,6 +172,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._codes(query)
         elif path == "/api/check" and method == "POST":
             self._check()
+        elif path == "/api/manual" and method == "POST":
+            self._manual()
         elif path == "/api/pause" and method == "POST":
             self.app.store.set_meta("paused", "1")
             self.app.events.publish({"type": "status"})
@@ -292,6 +294,17 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self.app.bot.set_allowlist(patterns)
         self._json(200, self._allowlist())
+
+    def _manual(self) -> None:
+        body = self._body()
+        text = str(body.get("text") or "").strip()
+        if not text:
+            self._json(400, {"error": "text is required"})
+            return
+        result = self.app.bot.ingest_text(
+            "Manual entry", text, None, enforce_allowlist=False
+        )
+        self._json(200, result)
 
     def _ingest(self, query: dict[str, list[str]]) -> None:
         body = self._body()

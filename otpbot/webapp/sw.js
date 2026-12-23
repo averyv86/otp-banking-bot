@@ -1,4 +1,4 @@
-const CACHE = "otp-relay-v3";
+const CACHE = "otp-relay-v6";
 const SHELL = [
   "/",
   "/static/app.css",

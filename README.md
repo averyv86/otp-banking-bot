@@ -24,8 +24,9 @@ Watches a mailbox, extracts bank one-time codes and relays them to Telegram
   token-protected `POST /api/ingest` endpoint accepts forwarded SMS or
   notification text from an Android forwarder or any script.
 - **Web dashboard / PWA**: sign in, see the latest code and history, copy with
-  one tap, check mail, pause/resume, edit the allowlist, test Telegram, install
-  to the home screen, and receive device alerts while the app is open.
+  one tap, check mail, pause/resume, add a code manually, edit the allowlist,
+  test Telegram (when configured), install to the home screen, and receive
+  device alerts while the app is open.
 - **Live updates** over Server-Sent Events, with polling fallback; offline shell
   and cached last state via a service worker.
 - Signed session cookies, login rate limiting, CSP and security headers.
@@ -205,7 +206,7 @@ medium confidence. Text from PDF attachments is merged into the body first.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 42 tests
+python3 -m unittest discover -s tests -v    # 44 tests
 ```
 
 Covers parsing fixtures, PDF extraction, allowlist anchoring, dedupe, Telegram

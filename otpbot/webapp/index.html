@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="OTP Relay">
   <meta name="application-name" content="OTP Relay">
-  <link rel="stylesheet" href="/static/app.css?v=0.3.0">
+  <link rel="stylesheet" href="/static/app.css?v=0.3.3">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -66,14 +66,14 @@
           <button id="copy-latest" class="btn primary copy" type="button" disabled>Copy</button>
         </div>
         <div class="latest-foot">
-          <span id="latest-bank" class="muted"></span>
+          <span id="latest-bank" class="muted">No codes yet — email, SMS, or phone forwarder</span>
           <span id="latest-confidence" class="chip" hidden></span>
         </div>
       </section>
 
       <section class="stats" aria-label="Statistics">
         <div class="stat card"><span id="stat-codes" class="stat-value">0</span><small>codes</small></div>
-        <div class="stat card"><span id="stat-scanned" class="stat-value">0</span><small>emails</small></div>
+        <div class="stat card"><span id="stat-scanned" class="stat-value">0</span><small>scanned</small></div>
         <div class="stat card"><span id="stat-check" class="stat-value small-value">never</span><small>last check</small></div>
       </section>
 
@@ -82,6 +82,7 @@
         <div class="button-row">
           <button id="check-btn" class="btn primary" type="button">Check now</button>
           <button id="pause-btn" class="btn" type="button">Pause</button>
+          <button id="manual-btn" class="btn" type="button">Add code</button>
           <button id="test-btn" class="btn ghost" type="button">Test Telegram</button>
         </div>
       </section>
@@ -92,7 +93,7 @@
           <button id="refresh-btn" class="btn ghost small" type="button">Refresh</button>
         </div>
         <ul id="code-list" class="code-list"></ul>
-        <p id="empty" class="empty" hidden>No codes yet. New bank emails will show up here.</p>
+        <p id="empty" class="empty" hidden>No codes yet. Codes from email, SMS, or your phone forwarder will appear here.</p>
       </section>
 
       <details class="card settings" id="settings">
@@ -115,8 +116,8 @@
             <div><dt>Polling</dt><dd id="fact-poll">—</dd></div>
             <div><dt>Telegram</dt><dd id="fact-telegram">—</dd></div>
             <div><dt>Auto-delete</dt><dd id="fact-delete">—</dd></div>
-            <div><dt>Ingest URL</dt><dd id="fact-ingest">—</dd></div>
-            <div><dt>Ingest token</dt><dd id="fact-ingest-token">—</dd></div>
+            <div><dt>Ingest URL</dt><dd id="fact-ingest" class="copyable">—</dd></div>
+            <div><dt>Ingest token</dt><dd id="fact-ingest-token" class="copyable">—</dd></div>
             <div><dt>Version</dt><dd id="fact-version">—</dd></div>
           </dl>
         </div>
@@ -130,6 +131,19 @@
   </div>
 
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
-  <script src="/static/app.js?v=0.3.0" type="module"></script>
+
+  <dialog id="manual-dialog" class="dialog">
+    <form id="manual-form">
+      <h2>Add a code</h2>
+      <p class="muted small">Paste the SMS or bank notification text. The code is read automatically.</p>
+      <textarea id="manual-text" rows="3" required placeholder="Your OTP is 123456. Do not share it."></textarea>
+      <div class="button-row">
+        <button class="btn primary" type="submit">Add</button>
+        <button class="btn ghost" type="button" id="manual-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js?v=0.3.3" type="module"></script>
 </body>
 </html>

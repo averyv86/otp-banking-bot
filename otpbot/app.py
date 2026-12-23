@@ -180,7 +180,13 @@ class OTPBot:
                 log.exception("mail poll failed")
             self._stop.wait(self.cfg.poll_interval)
 
-    def ingest_text(self, sender: str, text: str, received_at: str | None = None) -> dict:
+    def ingest_text(
+        self,
+        sender: str,
+        text: str,
+        received_at: str | None = None,
+        enforce_allowlist: bool = True,
+    ) -> dict:
         """Parse an SMS / app notification pushed by an external forwarder."""
         sender = (sender or "SMS")[:200]
         text = (text or "")[:8000]
@@ -202,7 +208,9 @@ class OTPBot:
             confidence=parsed.confidence if parsed else None,
             bank=parsed.bank if parsed else "",
         )
-        allowed = bool(parsed) and self._sender_allowed(sender)
+        allowed = bool(parsed) and (
+            not enforce_allowlist or self._sender_allowed(sender)
+        )
         if parsed and allowed:
             message = RawMessage(
                 uid=0, message_id=message_id, sender=sender, subject="SMS",

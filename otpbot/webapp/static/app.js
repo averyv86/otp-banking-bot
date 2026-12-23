@@ -188,6 +188,15 @@ function renderStatus() {
   $("fact-ingest-token").textContent = status.ingest.token;
   $("fact-version").textContent = status.version;
 
+  for (const id of ["fact-ingest", "fact-ingest-token"]) {
+    const element = $(id);
+    element.title = "Tap to copy";
+    element.onclick = () => {
+      const value = element.textContent;
+      if (value && value !== "—") copyText(value, null);
+    };
+  }
+
   const textarea = $("allowlist");
   if (document.activeElement !== textarea) {
     textarea.value = status.allowlist.patterns.join(", ");
@@ -221,7 +230,7 @@ function renderCodes() {
     $("copy-latest").disabled = true;
     delete $("copy-latest").dataset.code;
     $("latest-meta").textContent = "";
-    $("latest-bank").textContent = "Waiting for the first bank email";
+    $("latest-bank").textContent = "No codes yet — email, SMS, or phone forwarder";
     $("latest-confidence").hidden = true;
   }
 
@@ -364,16 +373,50 @@ async function doCheck() {
   message.textContent = "Checking mailbox…";
   try {
     const result = await api("/api/check", { method: "POST" });
+    const noMailbox = state.status?.source.startsWith("none");
     message.textContent = result.forwarded
       ? `${result.forwarded} new code(s)`
-      : "No new codes";
-    toast(result.forwarded ? `${result.forwarded} new code(s)` : "No new codes");
+      : noMailbox
+        ? "No mailbox configured — use Add code or the phone forwarder"
+        : "No new codes";
+    toast(
+      result.forwarded
+        ? `${result.forwarded} new code(s)`
+        : noMailbox
+          ? "No mailbox configured"
+          : "No new codes",
+    );
     await refreshAll();
   } catch (error) {
     message.textContent = error.message;
     toast(error.message);
   } finally {
     setBusy(button, false);
+  }
+}
+
+function openManualDialog() {
+  const dialog = $("manual-dialog");
+  $("manual-text").value = "";
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+  $("manual-text").focus();
+}
+
+async function addManualCode() {
+  const text = $("manual-text").value.trim();
+  if (!text) return;
+  try {
+    const result = await api("/api/manual", { method: "POST", body: { text } });
+    $("manual-dialog").close();
+    if (result.code) {
+      toast(`Code ${spaced(result.code)} added`);
+      await refreshAll();
+    } else {
+      toast("No code found in that text");
+    }
+  } catch (error) {
+    toast(error.message);
   }
 }
 
@@ -395,7 +438,11 @@ async function testTelegram() {
     await api("/api/telegram/test", { method: "POST" });
     toast("Test message sent to Telegram");
   } catch (error) {
-    toast(error.message);
+    toast(
+      error.message.includes("not configured")
+        ? "Telegram isn't configured — add TELEGRAM_BOT_TOKEN"
+        : error.message,
+    );
   } finally {
     setBusy(button, false);
   }
@@ -523,6 +570,12 @@ function bindEvents() {
 
   $("check-btn").addEventListener("click", doCheck);
   $("pause-btn").addEventListener("click", togglePause);
+  $("manual-btn").addEventListener("click", openManualDialog);
+  $("manual-cancel").addEventListener("click", () => $("manual-dialog").close());
+  $("manual-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    addManualCode();
+  });
   $("test-btn").addEventListener("click", testTelegram);
   $("refresh-btn").addEventListener("click", refreshAll);
   $("save-allowlist").addEventListener("click", saveAllowlist);
