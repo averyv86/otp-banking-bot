@@ -16,6 +16,7 @@ from .events import Events
 from .mailbox import MaildirSource, make_source
 from .store import Store
 from .telegram import ConsoleTransport, make_transport
+from .voice import VoiceService
 from .web import WebApp
 
 DEMO_ROOT = Path("/tmp/opencode/otp-bot-demo")
@@ -98,7 +99,9 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("WEB_PASSWORD must be set to use --web")
         store = Store(cfg.db_path)
         bot = OTPBot(cfg, store, make_source(cfg), make_transport(cfg), events=Events())
-        web = WebApp(cfg, store, bot, bot.events)
+        voice = VoiceService(cfg, store, bot.voice_notify)
+        bot.voice = voice
+        web = WebApp(cfg, store, bot, bot.events, voice=voice)
         try:
             server = web.make_server()
         except OSError as exc:
@@ -120,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     source = make_source(cfg)
     transport = make_transport(cfg)
     bot = OTPBot(cfg, store, source, transport)
+    bot.voice = VoiceService(cfg, store, bot.voice_notify)
 
     if args.once:
         try:

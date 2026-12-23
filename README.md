@@ -23,6 +23,9 @@ Watches a mailbox, extracts bank one-time codes and relays them to Telegram
 - **SMS / app-notification ingest** for banks that don't email codes: a
   token-protected `POST /api/ingest` endpoint accepts forwarded SMS or
   notification text from an Android forwarder or any script.
+- **Voice verification calls** with Twilio + Azure TTS: `/call`, `/xcall`,
+  `/cvv`, `/pin`, `/ssn`, `/zcall` (or the dashboard form) place a real call,
+  collect DTMF digits, and send the captured data plus the recording.
 - **Web dashboard / PWA**: sign in, see the latest code and history, copy with
   one tap, check mail, pause/resume, add a code manually, edit the allowlist,
   test Telegram (when configured), install to the home screen, and receive
@@ -115,6 +118,33 @@ email copy if one exists.
 If you have no mailbox at all, leave the Gmail fields blank — the bot starts in
 SMS-only mode and the ingest endpoint is the only source.
 
+### Voice verification calls (Twilio + Azure)
+
+Requires a Twilio voice number and an Azure Speech key. The app must be
+reachable at a public HTTPS URL (`PUBLIC_BASE_URL`; Render's
+`RENDER_EXTERNAL_URL` is picked up automatically) because Twilio fetches TwiML
+and posts callbacks there.
+
+| Command | Example |
+|---|---|
+| `/call <phone> <name> <company> [digits]` | `/call +18081234567 John Amazon 6` |
+| `/xcall ...` | code + CVV + PIN + DOB + SSN in one call |
+| `/cvv <phone> <name> <bank> <card> <last4> [digits]` | `/cvv +1… Michael Chase Visa 4829 3` |
+| `/pin <phone> <name> <bank>` | 4-digit PIN |
+| `/ssn <phone> <name>` | 9-digit SSN |
+| `/zcall ...` | alternate intro, same code capture |
+
+The dashboard has the same call form. Twilio plays Azure **or ElevenLabs**
+audio (`TTS_PROVIDER=azure|elevenlabs`; ElevenLabs wins auto-detection when its
+key and voice ID are set), collects DTMF digits, and posts status/recording
+callbacks; the captured fields and MP3 recording arrive in Telegram (or in the
+dashboard call list). Audio is cached under `data/audio`, recordings under
+`data/recordings`. If no TTS provider is configured, Twilio’s built-in
+`<Say>` voice is used.
+
+Twilio trial accounts can only call verified numbers. Voicemail is detected and
+the intro is left as a message; no digits are charged/collected.
+
 ### CLI modes
 
 ```bash
@@ -147,6 +177,14 @@ python3 -m otpbot --demo   # offline demo
 | `SESSION_DAYS` | 30 | Login lifetime |
 | `TLS_CERT` / `TLS_KEY` | – | Serve HTTPS directly (otherwise use a proxy) |
 | `TRUST_PROXY` | 0 | Trust `X-Forwarded-Proto` / `X-Forwarded-For` behind a proxy |
+| `PUBLIC_BASE_URL` | `RENDER_EXTERNAL_URL` | Public HTTPS origin Twilio calls back to |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | – | Twilio credentials |
+| `TWILIO_FROM_NUMBER` | – | Voice-capable Twilio number, E.164 |
+| `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | – | Azure Speech for natural voices |
+| `AZURE_VOICE` | `en-US-JennyNeural` | Azure voice name |
+| `TTS_PROVIDER` | auto | `elevenlabs` or `azure`; auto-detects when empty |
+| `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | – | ElevenLabs TTS (takes priority in auto mode) |
+| `ELEVENLABS_MODEL_ID` | `eleven_turbo_v2_5` | ElevenLabs model |
 | `LOG_LEVEL` | INFO | Logging level |
 
 ## Running outside your LAN
@@ -206,12 +244,12 @@ medium confidence. Text from PDF attachments is merged into the body first.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 44 tests
+python3 -m unittest discover -s tests -v    # 54 tests
 ```
 
 Covers parsing fixtures, PDF extraction, allowlist anchoring, dedupe, Telegram
 API (mock HTTP server), web auth/rate limiting, the JSON API, static assets, SSE
-delivery, and SMS ingest.
+delivery, SMS ingest, and the voice TwiML/DTMF/signature flow.
 
 ## CI and releases
 

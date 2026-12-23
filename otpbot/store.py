@@ -29,6 +29,27 @@ CREATE TABLE IF NOT EXISTS messages (
     deleted             INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_messages_code ON messages (code, created_at);
+CREATE TABLE IF NOT EXISTS calls (
+    id             TEXT PRIMARY KEY,
+    sid            TEXT,
+    kind           TEXT NOT NULL,
+    phone          TEXT NOT NULL,
+    name           TEXT,
+    company        TEXT,
+    digits         INTEGER,
+    card_type      TEXT,
+    last4          TEXT,
+    script         TEXT,
+    status         TEXT NOT NULL,
+    stage          TEXT,
+    data           TEXT,
+    code           TEXT,
+    recording_path TEXT,
+    chat_id        INTEGER,
+    created_at     TEXT NOT NULL,
+    updated_at     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calls_created ON calls (created_at DESC);
 """
 
 
@@ -164,3 +185,45 @@ class Store:
             scanned = db.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
             codes = db.execute("SELECT COUNT(*) FROM messages WHERE code IS NOT NULL").fetchone()[0]
         return {"scanned": scanned, "codes": codes}
+
+    # -- voice calls --------------------------------------------------------
+    def create_call(self, **fields) -> None:
+        fields.setdefault("status", "queued")
+        fields.setdefault("data", "{}")
+        now = _now()
+        columns = ", ".join(fields)
+        placeholders = ", ".join("?" for _ in fields)
+        with self._connect() as db:
+            db.execute(
+                f"INSERT INTO calls ({columns}, created_at, updated_at) "
+                f"VALUES ({placeholders}, ?, ?)",
+                (*fields.values(), now, now),
+            )
+
+    def get_call(self, call_id: str) -> dict | None:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM calls WHERE id = ?", (call_id,)).fetchone()
+        return dict(row) if row else None
+
+    def update_call(self, call_id: str, **fields) -> None:
+        if not fields:
+            return
+        allowed = {
+            "sid", "status", "stage", "data", "code", "recording_path", "chat_id",
+        }
+        updates = {key: value for key, value in fields.items() if key in allowed}
+        if not updates:
+            return
+        assignments = ", ".join(f"{key} = ?" for key in updates)
+        with self._connect() as db:
+            db.execute(
+                f"UPDATE calls SET {assignments}, updated_at = ? WHERE id = ?",
+                (*updates.values(), _now(), call_id),
+            )
+
+    def recent_calls(self, limit: int = 5) -> list[dict]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM calls ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [dict(row) for row in rows]

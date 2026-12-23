@@ -13,6 +13,7 @@ from otpbot.config import Config
 from otpbot.events import Events
 from otpbot.mailbox import RawMessage
 from otpbot.store import Store
+from otpbot.voice import VoiceError
 from otpbot.web import WebApp
 
 
@@ -37,6 +38,28 @@ class FakeTransport:
 
     def delete_message(self, chat_id, message_id):
         pass
+
+
+class FakeVoice:
+    configured = True
+    missing = []
+    tts_provider = "elevenlabs"
+
+    def __init__(self):
+        self.started = None
+
+    def start(self, kind, phone, **kwargs):
+        if not phone.startswith("+"):
+            raise VoiceError("phone must be in international format")
+        self.started = (kind, phone, kwargs)
+        return {
+            "id": "c1",
+            "kind": kind,
+            "phone": phone,
+            "status": "queued",
+            "data": "{}",
+            "code": None,
+        }
 
 
 def bank_mail(code="482913"):
@@ -67,7 +90,8 @@ class WebAppTests(unittest.TestCase):
         self.source = FakeSource([bank_mail()])
         self.transport = FakeTransport()
         self.bot = OTPBot(self.cfg, self.store, self.source, self.transport, events=Events())
-        self.web = WebApp(self.cfg, self.store, self.bot, self.bot.events)
+        self.voice = FakeVoice()
+        self.web = WebApp(self.cfg, self.store, self.bot, self.bot.events, voice=self.voice)
         self.server = self.web.make_server()
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -176,7 +200,7 @@ class WebAppTests(unittest.TestCase):
 
         status, body, headers = self.request("/sw.js")
         self.assertEqual(status, 200)
-        self.assertIn(b"otp-relay-v6", body)
+        self.assertIn(b"otp-relay-v9", body)
 
         status, body, headers = self.request("/static/icon-192.png")
         self.assertEqual(status, 200)
@@ -231,6 +255,32 @@ class WebAppTests(unittest.TestCase):
         status, data = self.json("/api/status")
         self.assertEqual(data["ingest"]["url"], "/api/ingest")
         self.assertEqual(data["ingest"]["token"], "ingest-secret")
+        self.assertTrue(data["voice"]["configured"])
+
+    def test_start_voice_call(self):
+        self.login()
+        status, data = self.json(
+            "/api/call",
+            "POST",
+            {
+                "kind": "call",
+                "phone": "+18081234567",
+                "name": "John",
+                "company": "Amazon",
+                "digits": 6,
+            },
+        )
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["call"]["phone"], "+18081234567")
+        self.assertEqual(self.voice.started[0], "call")
+        self.assertEqual(self.voice.started[2]["digits"], 6)
+
+    def test_start_voice_call_validation(self):
+        self.login()
+        status, data = self.json(
+            "/api/call", "POST", {"kind": "call", "phone": "8081234567"}
+        )
+        self.assertEqual(status, 400, data)
 
     def test_logout_clears_session(self):
         self.login()

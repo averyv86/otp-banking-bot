@@ -17,6 +17,7 @@ from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from xml.sax.saxutils import escape
 
 from . import __version__
 from .app import OTPBot
@@ -24,6 +25,7 @@ from .config import Config
 from .events import Events
 from .store import Store
 from .telegram import TelegramClient, TelegramError
+from .voice import VoiceError, VoiceService
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +114,8 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if path.startswith("/api/"):
                 self._api(method, path, parse_qs(parsed.query))
+            elif path.startswith("/voice/"):
+                self._voice(method, path, parse_qs(parsed.query))
             elif method == "GET":
                 self._static(path)
             else:
@@ -189,6 +193,10 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/allowlist" and method == "DELETE":
             self.app.bot.reset_allowlist()
             self._json(200, self._allowlist())
+        elif path == "/api/call" and method == "POST":
+            self._start_call()
+        elif path == "/api/calls" and method == "GET":
+            self._list_calls(query)
         elif path == "/api/telegram/test" and method == "POST":
             self._telegram_test()
         elif path == "/api/events" and method == "GET":
@@ -239,6 +247,15 @@ class _Handler(BaseHTTPRequestHandler):
             "ingest": {
                 "url": "/api/ingest",
                 "token": self.app.ingest_token,
+            },
+            "voice": {
+                "configured": bool(self.app.voice and self.app.voice.configured),
+                "tts": self.app.voice.tts_provider if self.app.voice else "",
+                "missing": (
+                    list(self.app.voice.missing)
+                    if self.app.voice
+                    else ["voice module"]
+                ),
             },
             "version": __version__,
         }
@@ -305,6 +322,140 @@ class _Handler(BaseHTTPRequestHandler):
             "Manual entry", text, None, enforce_allowlist=False
         )
         self._json(200, result)
+
+    def _start_call(self) -> None:
+        voice = self.app.voice
+        if voice is None or not voice.configured:
+            missing = voice.missing if voice else ["voice module"]
+            self._json(409, {"error": "Voice calling isn't configured: " + ", ".join(missing)})
+            return
+        body = self._body()
+        try:
+            digits = int(body.get("digits") or 6)
+        except (TypeError, ValueError):
+            self._json(400, {"error": "digits must be a number"})
+            return
+        try:
+            call = voice.start(
+                str(body.get("kind") or "call"),
+                str(body.get("phone") or ""),
+                name=str(body.get("name") or ""),
+                company=str(body.get("company") or ""),
+                digits=digits,
+                card_type=str(body.get("card_type") or "Visa"),
+                last4=str(body.get("last4") or ""),
+                script=str(body.get("script") or ""),
+                chat_id=self.app.bot.chat_id,
+            )
+        except VoiceError as exc:
+            self._json(400, {"error": str(exc)})
+            return
+        self._json(200, {"call": self._call_json(call)})
+
+    def _list_calls(self, query: dict[str, list[str]]) -> None:
+        try:
+            limit = int(query.get("limit", ["5"])[0])
+        except ValueError:
+            limit = 5
+        limit = max(1, min(limit, 20))
+        self._json(
+            200, {"calls": [self._call_json(c) for c in self.app.store.recent_calls(limit)]}
+        )
+
+    @staticmethod
+    def _call_json(call: dict) -> dict:
+        result = dict(call)
+        try:
+            result["data"] = json.loads(result.get("data") or "{}")
+        except (TypeError, ValueError):
+            result["data"] = {}
+        return result
+
+    def _voice(self, method: str, path: str, query: dict[str, list[str]]) -> None:
+        voice = self.app.voice
+        if voice is None:
+            self._json(404, {"error": "voice is not enabled"})
+            return
+
+        if path.startswith("/voice/audio/"):
+            if method != "GET":
+                self._json(405, {"error": "method not allowed"})
+                return
+            file = voice.audio_path(path.rsplit("/", 1)[-1])
+            if not file:
+                self._json(404, {"error": "not found"})
+                return
+            data = file.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/mpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self._common_headers()
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if method != "POST":
+            self._json(405, {"error": "method not allowed"})
+            return
+        body = self._body()
+        call_id = query.get("call", [""])[0]
+        if not call_id:
+            self._xml("<Response><Say>Missing call id</Say></Response>", 400)
+            return
+        if self.app.cfg.twilio_auth_token and self.app.cfg.public_base_url:
+            url = self.app.cfg.public_base_url + self.path
+            if not voice.verify_signature(
+                url, body, self.headers.get("X-Twilio-Signature", "")
+            ):
+                log.warning("invalid Twilio signature for %s", path)
+                self._xml("<Response><Say>Invalid signature</Say></Response>", 403)
+                return
+
+        try:
+            if path == "/voice/twiml":
+                xml = voice.twiml(call_id, str(body.get("AnsweredBy") or ""))
+            elif path == "/voice/gather":
+                stage = query.get("stage", [""])[0]
+                attempt = int(query.get("try", ["0"])[0] or 0)
+                xml = voice.gather(
+                    call_id, stage, str(body.get("Digits") or ""), attempt
+                )
+            elif path == "/voice/status":
+                voice.status(call_id, body)
+                self._empty()
+                return
+            elif path == "/voice/recording":
+                voice.recording(call_id, body)
+                self._empty()
+                return
+            else:
+                self._json(404, {"error": "not found"})
+                return
+        except VoiceError as exc:
+            self._xml(f"<Response><Say>{escape(str(exc))}</Say></Response>", 400)
+            return
+        except Exception:
+            log.exception("voice callback failed")
+            self._xml("<Response><Say>Internal error</Say></Response>", 500)
+            return
+        self._xml(xml)
+
+    def _xml(self, xml: str, status: int = 200) -> None:
+        payload = xml.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/xml; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self._common_headers()
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _empty(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self._common_headers()
+        self.end_headers()
 
     def _ingest(self, query: dict[str, list[str]]) -> None:
         body = self._body()
@@ -497,11 +648,19 @@ class _Handler(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------------------
 
 class WebApp:
-    def __init__(self, cfg: Config, store: Store, bot: OTPBot, events: Events) -> None:
+    def __init__(
+        self,
+        cfg: Config,
+        store: Store,
+        bot: OTPBot,
+        events: Events,
+        voice: VoiceService | None = None,
+    ) -> None:
         self.cfg = cfg
         self.store = store
         self.bot = bot
         self.events = events
+        self.voice = voice
         self.web_root = Path(__file__).resolve().parent / "webapp"
         self.tls = False
         self.server: ThreadingHTTPServer | None = None

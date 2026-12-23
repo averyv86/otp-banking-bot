@@ -73,6 +73,18 @@ class Config:
     web_password: str = ""
     secret_key: str = ""
     ingest_token: str = ""
+    # Voice calls (Twilio) + Azure TTS
+    public_base_url: str = ""
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    azure_speech_key: str = ""
+    azure_speech_region: str = ""
+    azure_voice: str = "en-US-JennyNeural"
+    tts_provider: str = ""
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = ""
+    elevenlabs_model: str = "eleven_turbo_v2_5"
     tls_cert: str = ""
     tls_key: str = ""
     trust_proxy: bool = False
@@ -129,6 +141,17 @@ def load_config() -> Config:
         web_password=_env("WEB_PASSWORD"),
         secret_key=_env("SECRET_KEY"),
         ingest_token=_env("INGEST_TOKEN"),
+        public_base_url=(_env("PUBLIC_BASE_URL") or _env("RENDER_EXTERNAL_URL")).rstrip("/"),
+        twilio_account_sid=_env("TWILIO_ACCOUNT_SID"),
+        twilio_auth_token=_env("TWILIO_AUTH_TOKEN"),
+        twilio_from_number=_env("TWILIO_FROM_NUMBER"),
+        azure_speech_key=_env("AZURE_SPEECH_KEY"),
+        azure_speech_region=_env("AZURE_SPEECH_REGION"),
+        azure_voice=_env("AZURE_VOICE", "en-US-JennyNeural"),
+        tts_provider=_env("TTS_PROVIDER").lower(),
+        elevenlabs_api_key=_env("ELEVENLABS_API_KEY"),
+        elevenlabs_voice_id=_env("ELEVENLABS_VOICE_ID"),
+        elevenlabs_model=_env("ELEVENLABS_MODEL_ID", "eleven_turbo_v2_5"),
         tls_cert=_env("TLS_CERT"),
         tls_key=_env("TLS_KEY"),
         trust_proxy=_env("TRUST_PROXY", "0").lower() in {"1", "true", "yes"},

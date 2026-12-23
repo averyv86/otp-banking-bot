@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   status: null,
   codes: [],
+  calls: [],
   es: null,
   esOpen: false,
   installPrompt: null,
@@ -127,6 +128,7 @@ async function openDashboard() {
     if (document.hidden) return;
     renderStatus();
     renderCodes();
+    refreshCalls();
   }, 30000);
   if (new URLSearchParams(location.search).get("action") === "check") {
     history.replaceState(null, "", location.pathname);
@@ -208,6 +210,25 @@ function renderStatus() {
   if ("Notification" in window && Notification.permission === "granted") {
     $("alerts-btn").textContent = "Alerts on";
   }
+  const voiceMissing = status.voice.missing.join(", ");
+  $("voice-msg").textContent = status.voice.configured
+    ? status.voice.tts
+      ? `Twilio + ${status.voice.tts} ready`
+      : "Twilio voice ready"
+    : "Voice not configured";
+  $("voice-msg").title = status.voice.configured ? "" : voiceMissing;
+}
+
+function renderCalls() {
+  const call = state.calls[0];
+  if (!call) {
+    $("last-call").textContent = state.status?.voice.configured
+      ? "No calls yet."
+      : "";
+    return;
+  }
+  const code = call.data?.code ? ` · code ${spaced(call.data.code)}` : "";
+  $("last-call").textContent = `Last call: ${call.phone} · ${call.status}${code}`;
 }
 
 function renderCodes() {
@@ -285,16 +306,62 @@ function renderCodes() {
 /* ----------------------------------------------------------------- data */
 async function refreshAll() {
   try {
-    const [status, codes] = await Promise.all([
+    const [status, codes, calls] = await Promise.all([
       api("/api/status"),
       api("/api/codes?limit=30"),
+      api("/api/calls?limit=5"),
     ]);
     state.status = status;
     state.codes = codes.codes;
+    state.calls = calls.calls;
     renderStatus();
     renderCodes();
+    renderCalls();
   } catch (error) {
     if (!(error instanceof HttpError)) toast(error.message);
+  }
+}
+
+async function refreshCalls() {
+  try {
+    const data = await api("/api/calls?limit=5");
+    state.calls = data.calls;
+    renderCalls();
+  } catch {
+    /* status refresh will surface errors */
+  }
+}
+
+async function startVoiceCall() {
+  const phone = $("call-phone").value.trim();
+  if (!phone) {
+    toast("Enter a phone number in +country format");
+    $("call-phone").focus();
+    return;
+  }
+  const body = {
+    kind: $("call-kind").value,
+    phone,
+    name: $("call-name").value.trim(),
+    company: $("call-company").value.trim(),
+    digits: Number($("call-digits").value || 6),
+    card_type: $("call-card").value.trim() || "Visa",
+    last4: $("call-last4").value.trim(),
+  };
+  const button = $("call-btn");
+  setBusy(button, true);
+  $("voice-msg").textContent = "Starting call…";
+  try {
+    await api("/api/call", { method: "POST", body });
+    toast(`Calling ${phone}`);
+    $("voice-msg").textContent = "Call started";
+    setTimeout(refreshCalls, 12000);
+    setTimeout(refreshCalls, 30000);
+  } catch (error) {
+    $("voice-msg").textContent = error.message;
+    toast(error.message);
+  } finally {
+    setBusy(button, false);
   }
 }
 
@@ -570,6 +637,11 @@ function bindEvents() {
 
   $("check-btn").addEventListener("click", doCheck);
   $("pause-btn").addEventListener("click", togglePause);
+  $("call-btn").addEventListener("click", startVoiceCall);
+  $("call-kind").addEventListener("change", (event) => {
+    const defaults = { cvv: 3, pin: 4, ssn: 9 };
+    $("call-digits").value = defaults[event.target.value] || 6;
+  });
   $("manual-btn").addEventListener("click", openManualDialog);
   $("manual-cancel").addEventListener("click", () => $("manual-dialog").close());
   $("manual-form").addEventListener("submit", (event) => {

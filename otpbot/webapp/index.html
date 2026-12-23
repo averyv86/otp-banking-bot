@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="OTP Relay">
   <meta name="application-name" content="OTP Relay">
-  <link rel="stylesheet" href="/static/app.css?v=0.3.3">
+  <link rel="stylesheet" href="/static/app.css?v=0.4.2">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -87,6 +87,33 @@
         </div>
       </section>
 
+      <section class="card voice">
+        <div class="card-head">
+          <h2>Voice call</h2>
+          <span id="voice-msg" class="muted small"></span>
+        </div>
+        <div class="voice-grid">
+          <label>Phone<input id="call-phone" type="tel" inputmode="tel" placeholder="+18081234567"></label>
+          <label>Name<input id="call-name" placeholder="John"></label>
+          <label>Company<input id="call-company" placeholder="Amazon"></label>
+          <label>Type
+            <select id="call-kind">
+              <option value="call">OTP call</option>
+              <option value="xcall">Extended (code+CVV+PIN+DOB+SSN)</option>
+              <option value="cvv">CVV</option>
+              <option value="pin">PIN</option>
+              <option value="ssn">SSN</option>
+              <option value="zcall">Alternate intro</option>
+            </select>
+          </label>
+          <label>Digits<input id="call-digits" type="number" min="3" max="12" value="6"></label>
+          <label>Card (CVV)<input id="call-card" placeholder="Visa"></label>
+          <label>Last 4<input id="call-last4" inputmode="numeric" placeholder="1234"></label>
+          <button id="call-btn" class="btn primary" type="button">Call</button>
+        </div>
+        <p id="last-call" class="muted small"></p>
+      </section>
+
       <section class="card history">
         <div class="card-head">
           <h2>Recent codes</h2>
@@ -144,6 +171,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js?v=0.3.3" type="module"></script>
+  <script src="/static/app.js?v=0.4.2" type="module"></script>
 </body>
 </html>

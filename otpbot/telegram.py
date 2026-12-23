@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +60,49 @@ class TelegramClient:
         )
         return (result or {}).get("message_id")  # type: ignore[union-attr]
 
+    def send_audio(
+        self, chat_id: int, path: str, caption: str = ""
+    ) -> int | None:
+        data = Path(path).read_bytes()
+        boundary = "----otp" + secrets.token_hex(8)
+        chunks: list[bytes] = []
+
+        def field(name: str, value: str) -> None:
+            chunks.append(
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n"
+                f"{value}\r\n".encode()
+            )
+
+        field("chat_id", str(chat_id))
+        if caption:
+            field("caption", caption)
+        chunks.append(
+            (
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"audio\"; "
+                f"filename=\"call.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n"
+            ).encode()
+            + data
+            + b"\r\n"
+        )
+        chunks.append(f"--{boundary}--\r\n".encode())
+        body = b"".join(chunks)
+        request = urllib.request.Request(
+            self.base + "sendAudio",
+            data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                payload = json.loads(response.read().decode())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+            raise TelegramError(f"sendAudio: HTTP {exc.code}: {detail}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise TelegramError(f"sendAudio: {exc}") from None
+        if not payload.get("ok"):
+            raise TelegramError(f"sendAudio: {payload.get('description')}")
+        return (payload.get("result") or {}).get("message_id")
+
     def delete_message(self, chat_id: int, message_id: int) -> None:
         try:
             self._call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
@@ -82,6 +127,10 @@ class ConsoleTransport:
 
     def delete_message(self, chat_id: int, message_id: int) -> None:
         print(f"(delete message {message_id} in chat {chat_id})")
+
+    def send_audio(self, chat_id: int, path: str, caption: str = "") -> int:
+        print(f"\n--- audio to {chat_id}: {path} ({caption}) ---\n")
+        return 0
 
 
 def make_transport(cfg) -> TelegramClient | ConsoleTransport:

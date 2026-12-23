@@ -99,6 +99,7 @@ main {
 .latest { grid-column: 1; }
 .stats { grid-column: 1; }
 .controls { grid-column: 1; }
+.voice { grid-column: 1; }
 .history { grid-column: 2; grid-row: 1 / span 2; }
 .settings { grid-column: 2; }
 
@@ -162,6 +163,26 @@ main {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .button-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- voice ---------- */
+.voice-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; align-items: end;
+}
+.voice-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); }
+.voice-grid input, .voice-grid select {
+  width: 100%; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(6, 10, 18, 0.55); padding: 9px 10px; color: var(--text);
+  min-height: 38px;
+}
+.voice-grid input:focus, .voice-grid select:focus {
+  outline: 2px solid rgba(45, 212, 191, 0.5); outline-offset: 1px; border-color: transparent;
+}
+.voice-grid .btn { grid-column: 1 / -1; margin-top: 2px; }
+.voice .card-head { align-items: flex-start; }
+.voice h2 { white-space: nowrap; }
+#voice-msg { text-align: right; max-width: 72%; }
+#last-call { margin-top: 10px; min-height: 1.2em; }
 
 /* ---------- stats ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -266,9 +287,13 @@ textarea:focus, input:focus { outline: 2px solid rgba(45, 212, 191, 0.5); outlin
 .toast strong { color: var(--accent); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+@media (max-width: 560px) {
+  .voice-grid { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 820px) {
   main { grid-template-columns: 1fr; padding: 14px 14px 24px; }
-  .latest, .stats, .controls, .history, .settings { grid-column: 1; grid-row: auto; }
+  .latest, .stats, .controls, .voice, .history, .settings { grid-column: 1; grid-row: auto; }
   .code.big { font-size: clamp(2.4rem, 13vw, 3.4rem); }
   .topbar { padding-left: 14px; padding-right: 14px; }
   .brand-name { display: none; }
@@ -281,6 +306,7 @@ textarea:focus, input:focus { outline: 2px solid rgba(45, 212, 191, 0.5); outlin
   .stat { padding: 12px; }
   .stat-value { font-size: 1.25rem; }
   .button-row .btn { flex: 1 1 auto; }
+  .voice-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
