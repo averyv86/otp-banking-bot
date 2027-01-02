@@ -43,7 +43,7 @@ def _list(name: str) -> tuple[str, ...]:
     return tuple(part.strip().lower() for part in re.split(r"[,;]", raw) if part.strip())
 
 
-@dataclass(frozen=True)
+@dataclass
 class Config:
     # Telegram
     telegram_token: str = ""
@@ -159,3 +159,61 @@ def load_config() -> Config:
     )
     cfg.validate()
     return cfg
+
+
+SETTINGS_FIELDS: dict[str, type] = {
+    "imap_host": str,
+    "imap_port": int,
+    "imap_user": str,
+    "imap_password": str,
+    "imap_folder": str,
+    "telegram_token": str,
+    "telegram_chat_id": int,
+    "web_password": str,
+    "ingest_token": str,
+    "public_base_url": str,
+    "twilio_account_sid": str,
+    "twilio_auth_token": str,
+    "twilio_from_number": str,
+    "tts_provider": str,
+    "elevenlabs_api_key": str,
+    "elevenlabs_voice_id": str,
+    "elevenlabs_model": str,
+    "azure_speech_key": str,
+    "azure_speech_region": str,
+    "azure_voice": str,
+}
+
+
+def settings_from_config(cfg: Config) -> dict:
+    return {key: getattr(cfg, key) for key in SETTINGS_FIELDS}
+
+
+def apply_saved_settings(cfg: Config, store) -> None:
+    """Overlay settings saved from the dashboard onto the env-loaded config."""
+    import json
+
+    raw = store.get_meta("settings")
+    if not raw:
+        return
+    try:
+        saved = json.loads(raw)
+    except ValueError:
+        return
+    if not isinstance(saved, dict):
+        return
+    for key, value in saved.items():
+        kind = SETTINGS_FIELDS.get(key)
+        if kind is None:
+            continue
+        if value in (None, ""):
+            if kind is int:
+                setattr(cfg, key, None if key == "telegram_chat_id" else 0)
+            else:
+                setattr(cfg, key, "")
+            continue
+        try:
+            converted = int(value) if kind is int else str(value)
+        except (TypeError, ValueError):
+            continue
+        setattr(cfg, key, converted)

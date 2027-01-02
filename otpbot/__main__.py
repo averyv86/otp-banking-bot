@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .app import OTPBot
-from .config import Config, load_config
+from .config import Config, apply_saved_settings, load_config
 from .events import Events
 from .mailbox import MaildirSource, make_source
 from .store import Store
@@ -98,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         if not cfg.web_password:
             raise SystemExit("WEB_PASSWORD must be set to use --web")
         store = Store(cfg.db_path)
+        apply_saved_settings(cfg, store)
         bot = OTPBot(cfg, store, make_source(cfg), make_transport(cfg), events=Events())
         voice = VoiceService(cfg, store, bot.voice_notify)
         bot.voice = voice
@@ -120,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     store = Store(cfg.db_path)
+    apply_saved_settings(cfg, store)
     source = make_source(cfg)
     transport = make_transport(cfg)
     bot = OTPBot(cfg, store, source, transport)

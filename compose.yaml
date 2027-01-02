@@ -1,5 +1,6 @@
 services:
   otpbot:
+    image: ghcr.io/averyv86/otp-banking-bot:latest
     build: .
     env_file: .env
     environment:

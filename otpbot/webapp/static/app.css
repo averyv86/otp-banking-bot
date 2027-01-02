@@ -102,6 +102,7 @@ main {
 .voice { grid-column: 1; }
 .history { grid-column: 2; grid-row: 1 / span 2; }
 .settings { grid-column: 2; }
+.credentials { grid-column: 2; }
 
 .card {
   background: var(--card);
@@ -228,6 +229,22 @@ main {
 .settings .chev { color: var(--muted); transition: transform 0.2s ease; }
 .settings[open] .chev { transform: rotate(180deg); }
 .settings-body { padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.settings-body h3 {
+  margin: 10px 0 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--muted); font-weight: 650;
+}
+.cred-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+}
+.cred-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); }
+.cred-grid input, .cred-grid select {
+  width: 100%; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(6, 10, 18, 0.55); padding: 9px 10px; color: var(--text);
+  min-height: 38px;
+}
+.cred-grid input:focus, .cred-grid select:focus {
+  outline: 2px solid rgba(45, 212, 191, 0.5); outline-offset: 1px; border-color: transparent;
+}
 textarea, input[type="password"] {
   width: 100%; border-radius: 12px; border: 1px solid var(--line);
   background: rgba(6, 10, 18, 0.55); padding: 11px 12px; color: var(--text);
@@ -288,12 +305,12 @@ textarea:focus, input:focus { outline: 2px solid rgba(45, 212, 191, 0.5); outlin
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 560px) {
-  .voice-grid { grid-template-columns: 1fr; }
+  .voice-grid, .cred-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 820px) {
   main { grid-template-columns: 1fr; padding: 14px 14px 24px; }
-  .latest, .stats, .controls, .voice, .history, .settings { grid-column: 1; grid-row: auto; }
+  .latest, .stats, .controls, .voice, .history, .settings, .credentials { grid-column: 1; grid-row: auto; }
   .code.big { font-size: clamp(2.4rem, 13vw, 3.4rem); }
   .topbar { padding-left: 14px; padding-right: 14px; }
   .brand-name { display: none; }

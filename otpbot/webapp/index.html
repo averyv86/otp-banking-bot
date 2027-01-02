@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="OTP Relay">
   <meta name="application-name" content="OTP Relay">
-  <link rel="stylesheet" href="/static/app.css?v=0.4.2">
+  <link rel="stylesheet" href="/static/app.css?v=0.5.0">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -149,6 +149,61 @@
           </dl>
         </div>
       </details>
+
+      <details class="card settings credentials" id="credentials">
+        <summary><h2>Credentials &amp; API</h2><span class="chev" aria-hidden="true">⌄</span></summary>
+        <form id="credentials-form" class="settings-body" autocomplete="off">
+          <h3>Gmail / IMAP</h3>
+          <div class="cred-grid">
+            <label>IMAP user<input id="set-imap_user" placeholder="you@gmail.com"></label>
+            <label>App password<input id="set-imap_password" type="password" placeholder="16-char app password"></label>
+            <label>IMAP host<input id="set-imap_host" placeholder="imap.gmail.com"></label>
+            <label>IMAP port<input id="set-imap_port" type="number" min="1" max="65535"></label>
+          </div>
+
+          <h3>Telegram</h3>
+          <div class="cred-grid">
+            <label>Bot token<input id="set-telegram_token" type="password" placeholder="123456:ABC…"></label>
+            <label>Chat id<input id="set-telegram_chat_id" inputmode="numeric" placeholder="6900069081"></label>
+          </div>
+
+          <h3>Twilio (calls)</h3>
+          <div class="cred-grid">
+            <label>Account SID<input id="set-twilio_account_sid" placeholder="AC…"></label>
+            <label>Auth token<input id="set-twilio_auth_token" type="password"></label>
+            <label>From number<input id="set-twilio_from_number" placeholder="+18081234567"></label>
+            <label>Public base URL<input id="set-public_base_url" placeholder="https://your-app.onrender.com"></label>
+          </div>
+
+          <h3>Voice (TTS)</h3>
+          <div class="cred-grid">
+            <label>Provider
+              <select id="set-tts_provider">
+                <option value="">Auto</option>
+                <option value="elevenlabs">ElevenLabs</option>
+                <option value="azure">Azure</option>
+              </select>
+            </label>
+            <label>ElevenLabs key<input id="set-elevenlabs_api_key" type="password"></label>
+            <label>ElevenLabs voice id<input id="set-elevenlabs_voice_id"></label>
+            <label>ElevenLabs model<input id="set-elevenlabs_model" placeholder="eleven_turbo_v2_5"></label>
+            <label>Azure key<input id="set-azure_speech_key" type="password"></label>
+            <label>Azure region<input id="set-azure_speech_region" placeholder="eastus"></label>
+            <label>Azure voice<input id="set-azure_voice" placeholder="en-US-JennyNeural"></label>
+          </div>
+
+          <h3>Dashboard</h3>
+          <div class="cred-grid">
+            <label>Web password<input id="set-web_password" type="password"></label>
+            <label>Ingest token<input id="set-ingest_token" type="password"></label>
+          </div>
+
+          <div class="button-row">
+            <button id="save-settings" class="btn primary small" type="submit">Save &amp; apply</button>
+            <span id="settings-msg" class="muted small" role="status"></span>
+          </div>
+        </form>
+      </details>
     </main>
 
     <footer class="footer">
@@ -171,6 +226,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js?v=0.4.2" type="module"></script>
+  <script src="/static/app.js?v=0.5.0" type="module"></script>
 </body>
 </html>

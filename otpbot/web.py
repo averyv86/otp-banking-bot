@@ -21,10 +21,11 @@ from xml.sax.saxutils import escape
 
 from . import __version__
 from .app import OTPBot
-from .config import Config
+from .config import SETTINGS_FIELDS, Config, settings_from_config
 from .events import Events
+from .mailbox import make_source
 from .store import Store
-from .telegram import TelegramClient, TelegramError
+from .telegram import TelegramClient, TelegramError, make_transport
 from .voice import VoiceError, VoiceService
 
 log = logging.getLogger(__name__)
@@ -193,6 +194,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/allowlist" and method == "DELETE":
             self.app.bot.reset_allowlist()
             self._json(200, self._allowlist())
+        elif path == "/api/settings" and method == "PUT":
+            self._save_settings()
         elif path == "/api/call" and method == "POST":
             self._start_call()
         elif path == "/api/calls" and method == "GET":
@@ -257,6 +260,7 @@ class _Handler(BaseHTTPRequestHandler):
                     else ["voice module"]
                 ),
             },
+            "settings": settings_from_config(self.app.cfg),
             "version": __version__,
         }
 
@@ -322,6 +326,96 @@ class _Handler(BaseHTTPRequestHandler):
             "Manual entry", text, None, enforce_allowlist=False
         )
         self._json(200, result)
+
+    def _save_settings(self) -> None:
+        body = self._body()
+        cfg = self.app.cfg
+        updates: dict = {}
+        for key, kind in SETTINGS_FIELDS.items():
+            if key not in body:
+                continue
+            raw = body[key]
+            if kind is int:
+                if raw in ("", None):
+                    if key == "telegram_chat_id":
+                        updates[key] = None
+                    continue
+                try:
+                    value = int(raw)
+                except (TypeError, ValueError):
+                    self._json(400, {"error": f"{key} must be a number"})
+                    return
+                if key == "imap_port" and not 1 <= value <= 65535:
+                    self._json(400, {"error": "imap_port must be 1-65535"})
+                    return
+                updates[key] = value
+            else:
+                value = str(raw).strip()
+                if len(value) > 500:
+                    self._json(400, {"error": f"{key} is too long"})
+                    return
+                if key == "public_base_url":
+                    value = value.rstrip("/")
+                if key == "tts_provider":
+                    value = value.lower()
+                    if value not in ("", "azure", "elevenlabs"):
+                        self._json(400, {"error": "tts_provider must be azure or elevenlabs"})
+                        return
+                if key == "web_password" and not value:
+                    self._json(400, {"error": "web_password cannot be empty"})
+                    return
+                if key == "ingest_token" and not value:
+                    self._json(400, {"error": "ingest_token cannot be empty"})
+                    return
+                updates[key] = value
+
+        old = settings_from_config(cfg)
+        for key, value in updates.items():
+            setattr(cfg, key, value)
+
+        cfg.telegram_api_base = cfg.telegram_api_base.rstrip("/")
+
+        mail_keys = {"imap_host", "imap_port", "imap_user", "imap_password", "imap_folder"}
+        if any(key in updates and updates[key] != old[key] for key in mail_keys):
+            self.app.bot.source = make_source(cfg)
+            if not cfg.maildir_dir:
+                self.app.store.delete_meta("last_uid")
+
+        if any(key in updates for key in ("telegram_token", "telegram_chat_id")):
+            if "telegram_chat_id" in updates:
+                self.app.bot.chat_id = updates["telegram_chat_id"]
+            self.app.bot.transport = make_transport(cfg)
+            self.app.bot.ensure_telegram_thread()
+
+        if "ingest_token" in updates:
+            self.app.ingest_token = cfg.ingest_token
+
+        password_changed = "web_password" in updates and updates["web_password"] != old["web_password"]
+        if password_changed:
+            self.app.sessions = Sessions(
+                self.app.secret, cfg.web_password, cfg.session_days
+            )
+
+        self.app.store.set_meta("settings", json.dumps(settings_from_config(cfg)))
+        self.app.events.publish({"type": "status"})
+
+        cookies = None
+        if password_changed:
+            cookies = [
+                self._cookie(self.app.sessions.issue(), cfg.session_days * 86400)
+            ]
+        self._json(
+            200,
+            {
+                "ok": True,
+                "settings": settings_from_config(cfg),
+                "voice": {
+                    "configured": bool(self.app.voice and self.app.voice.configured),
+                    "tts": self.app.voice.tts_provider if self.app.voice else "",
+                },
+            },
+            cookies=cookies,
+        )
 
     def _start_call(self) -> None:
         voice = self.app.voice
@@ -669,6 +763,7 @@ class WebApp:
         if not secret:
             secret = secrets.token_urlsafe(32)
             store.set_meta("web_secret", secret)
+        self.secret = secret
         self.sessions = Sessions(secret, cfg.web_password, cfg.session_days)
 
         self.ingest_token = cfg.ingest_token or store.get_meta("ingest_token")

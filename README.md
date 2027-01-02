@@ -23,13 +23,16 @@ Watches a mailbox, extracts bank one-time codes and relays them to Telegram
 - **SMS / app-notification ingest** for banks that don't email codes: a
   token-protected `POST /api/ingest` endpoint accepts forwarded SMS or
   notification text from an Android forwarder or any script.
-- **Voice verification calls** with Twilio + Azure TTS: `/call`, `/xcall`,
+- **Voice verification calls** with Twilio + ElevenLabs/Azure TTS: `/call`, `/xcall`,
   `/cvv`, `/pin`, `/ssn`, `/zcall` (or the dashboard form) place a real call,
   collect DTMF digits, and send the captured data plus the recording.
-- **Web dashboard / PWA**: sign in, see the latest code and history, copy with
-  one tap, check mail, pause/resume, add a code manually, edit the allowlist,
-  test Telegram (when configured), install to the home screen, and receive
-  device alerts while the app is open.
+- **Web dashboard / PWA**: sign in, latest code and history, copy, check mail,
+  pause/resume, add a code manually, edit the allowlist, test Telegram, install
+  to the home screen, and device alerts while open.
+- **Credentials & API settings** in the dashboard: Gmail/IMAP, Telegram,
+  Twilio, ElevenLabs/Azure, public URL, web password and ingest token can be
+  entered and applied live. Values are saved in SQLite and override `.env` on
+  restart; changing the web password reissues the session cookie.
 - **Live updates** over Server-Sent Events, with polling fallback; offline shell
   and cached last state via a service worker.
 - Signed session cookies, login rate limiting, CSP and security headers.
@@ -37,6 +40,40 @@ Watches a mailbox, extracts bank one-time codes and relays them to Telegram
   restarts.
 
 ## Quick start
+
+### Download a release (PC, no git)
+
+Open **https://github.com/averyv86/otp-banking-bot/releases/latest** and download
+`otp-banking-bot-<version>.zip`. Extract it, then:
+
+- Windows: double-click `start.bat`
+- macOS: double-click `start.command`
+- Linux: `./start.sh`
+
+The launcher installs what it needs and opens `http://localhost:8080`.
+
+### Docker (PC/Mac/Linux with Docker Desktop)
+
+```bash
+docker pull ghcr.io/averyv86/otp-banking-bot:latest
+cp .env.example .env    # edit WEB_PASSWORD + mailbox/SMS/Twilio keys
+docker run -d --name otpbot --env-file .env -p 8080:8080 \
+  -v otpbot-data:/data ghcr.io/averyv86/otp-banking-bot:latest
+# open http://localhost:8080
+```
+
+Or with Compose (uses the published image, falls back to building):
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+The image targets `linux/amd64` and `linux/arm64`. Every `v*` tag publishes
+`ghcr.io/averyv86/otp-banking-bot:<version>` and `:latest`, plus a GitHub
+release with the portable ZIP, wheel and sdist.
+
+### From source
 
 ```bash
 cd otp-banking-bot
@@ -244,7 +281,7 @@ medium confidence. Text from PDF attachments is merged into the body first.
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests -v    # 54 tests
+python3 -m unittest discover -s tests -v    # 57 tests
 ```
 
 Covers parsing fixtures, PDF extraction, allowlist anchoring, dedupe, Telegram

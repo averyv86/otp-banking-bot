@@ -217,6 +217,65 @@ function renderStatus() {
       : "Twilio voice ready"
     : "Voice not configured";
   $("voice-msg").title = status.voice.configured ? "" : voiceMissing;
+  fillSettings(status.settings);
+}
+
+const credFields = {
+  imap_user: "set-imap_user",
+  imap_password: "set-imap_password",
+  imap_host: "set-imap_host",
+  imap_port: "set-imap_port",
+  telegram_token: "set-telegram_token",
+  telegram_chat_id: "set-telegram_chat_id",
+  twilio_account_sid: "set-twilio_account_sid",
+  twilio_auth_token: "set-twilio_auth_token",
+  twilio_from_number: "set-twilio_from_number",
+  public_base_url: "set-public_base_url",
+  tts_provider: "set-tts_provider",
+  elevenlabs_api_key: "set-elevenlabs_api_key",
+  elevenlabs_voice_id: "set-elevenlabs_voice_id",
+  elevenlabs_model: "set-elevenlabs_model",
+  azure_speech_key: "set-azure_speech_key",
+  azure_speech_region: "set-azure_speech_region",
+  azure_voice: "set-azure_voice",
+  web_password: "set-web_password",
+  ingest_token: "set-ingest_token",
+};
+
+function fillSettings(settings) {
+  if (!settings) return;
+  for (const [key, id] of Object.entries(credFields)) {
+    const element = $(id);
+    if (document.activeElement === element) continue;
+    const value = settings[key];
+    element.value = value === null || value === undefined ? "" : String(value);
+  }
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  const button = $("save-settings");
+  const message = $("settings-msg");
+  const payload = {};
+  for (const [key, id] of Object.entries(credFields)) {
+    const raw = $(id).value.trim();
+    payload[key] = key === "telegram_chat_id" || key === "imap_port"
+      ? raw
+      : raw;
+  }
+  setBusy(button, true);
+  message.textContent = "Saving…";
+  try {
+    await api("/api/settings", { method: "PUT", body: payload });
+    message.textContent = "Saved and applied";
+    toast("Settings saved and applied");
+    await refreshAll();
+  } catch (error) {
+    message.textContent = error.message;
+    toast(error.message);
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 function renderCalls() {
@@ -648,6 +707,7 @@ function bindEvents() {
     event.preventDefault();
     addManualCode();
   });
+  $("credentials-form").addEventListener("submit", saveSettings);
   $("test-btn").addEventListener("click", testTelegram);
   $("refresh-btn").addEventListener("click", refreshAll);
   $("save-allowlist").addEventListener("click", saveAllowlist);

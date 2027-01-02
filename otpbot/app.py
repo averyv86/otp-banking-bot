@@ -119,11 +119,17 @@ class OTPBot:
             target=self._mail_loop, name="mail-poll", daemon=True
         )
         self._mail_thread.start()
-        if isinstance(self.transport, TelegramClient):
-            self._tg_thread = threading.Thread(
-                target=self._telegram_loop, name="telegram", daemon=True
-            )
-            self._tg_thread.start()
+        self.ensure_telegram_thread()
+
+    def ensure_telegram_thread(self) -> None:
+        if not isinstance(self.transport, TelegramClient):
+            return
+        if self._tg_thread is not None and self._tg_thread.is_alive():
+            return
+        self._tg_thread = threading.Thread(
+            target=self._telegram_loop, name="telegram", daemon=True
+        )
+        self._tg_thread.start()
 
     def stop(self) -> None:
         self._stop.set()

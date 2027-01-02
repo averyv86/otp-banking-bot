@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from otpbot.app import OTPBot
-from otpbot.config import Config
+from otpbot.config import Config, apply_saved_settings
 from otpbot.events import Events
 from otpbot.mailbox import RawMessage
 from otpbot.store import Store
@@ -200,7 +200,7 @@ class WebAppTests(unittest.TestCase):
 
         status, body, headers = self.request("/sw.js")
         self.assertEqual(status, 200)
-        self.assertIn(b"otp-relay-v9", body)
+        self.assertIn(b"otp-relay-v10", body)
 
         status, body, headers = self.request("/static/icon-192.png")
         self.assertEqual(status, 200)
@@ -249,6 +249,55 @@ class WebAppTests(unittest.TestCase):
         self.login()
         status, data = self.json("/api/manual", "POST", {"text": "  "})
         self.assertEqual(status, 400)
+
+    def test_save_settings_and_persist(self):
+        self.login()
+        status, data = self.json(
+            "/api/settings",
+            "PUT",
+            {
+                "twilio_from_number": "+15005550006",
+                "public_base_url": "https://relay.example/",
+                "tts_provider": "elevenlabs",
+                "elevenlabs_api_key": "el-key",
+                "elevenlabs_voice_id": "el-voice",
+                "imap_user": "person@example.com",
+                "imap_password": "app-password",
+                "imap_host": "imap.gmail.com",
+            },
+        )
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["settings"]["public_base_url"], "https://relay.example")
+        self.assertEqual(data["settings"]["tts_provider"], "elevenlabs")
+
+        status, data = self.json("/api/status")
+        self.assertEqual(data["settings"]["twilio_from_number"], "+15005550006")
+
+        reloaded = Config(maildir_dir=Path(self.tmp.name), db_path=self.cfg.db_path)
+        apply_saved_settings(reloaded, self.store)
+        self.assertEqual(reloaded.twilio_from_number, "+15005550006")
+        self.assertEqual(reloaded.elevenlabs_api_key, "el-key")
+        self.assertEqual(reloaded.imap_user, "person@example.com")
+
+    def test_save_settings_validation(self):
+        self.login()
+        status, data = self.json(
+            "/api/settings", "PUT", {"tts_provider": "nope"}
+        )
+        self.assertEqual(status, 400, data)
+        status, data = self.json("/api/settings", "PUT", {"imap_port": "99999"})
+        self.assertEqual(status, 400, data)
+
+    def test_save_settings_changes_password_session(self):
+        self.login()
+        status, data = self.json(
+            "/api/settings", "PUT", {"web_password": "new-secret"}
+        )
+        self.assertEqual(status, 200, data)
+        status, data = self.json("/api/status")
+        self.assertEqual(status, 200, f"{data} (cookie should be reissued after password change)")
+        status, _ = self.json("/api/login", "POST", {"password": "new-secret"})
+        self.assertEqual(status, 200)
 
     def test_ingest_token_in_status(self):
         self.login()
